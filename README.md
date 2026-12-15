@@ -39,6 +39,8 @@ fake-Maliit test harness.
 
 ![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
 
+![The settings page: style, key size, languages, swipe typing and learned words](docs/settings.png)
+
 ## Build
 
 The RPM is built on the `sfbuild` VM (Sailfish SDK, target SailfishOS-5.1.0.11):

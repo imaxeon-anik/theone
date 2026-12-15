@@ -48,6 +48,7 @@ Screenshots:
  - https://github.com/imaxeon-anik/theone/raw/main/docs/typing.png
  - https://github.com/imaxeon-anik/theone/raw/main/docs/emoji.png
  - https://github.com/imaxeon-anik/theone/raw/main/docs/languages.png
+ - https://github.com/imaxeon-anik/theone/raw/main/docs/settings.png
 Links:
   Homepage: https://github.com/imaxeon-anik/theone
   Bugtracker: https://github.com/imaxeon-anik/theone/issues

@@ -13,9 +13,8 @@ The menu names below may differ a little on the site.
 1. Sign up at <https://openrepos.net> and log in.
 2. Add a new application.
 3. Fill in the form from the listing below. Upload `docs/icon.png` as the icon and the
-   five pictures in `docs/` (`classic.png`, `sailfish.png`, `typing.png`, `emoji.png`,
-   `languages.png`)
-   as screenshots.
+   six pictures in `docs/` (`classic.png`, `sailfish.png`, `typing.png`, `emoji.png`,
+   `languages.png`, `settings.png`) as screenshots.
 4. Save, then on the application's page upload
    `theone-keyboard-<version>-1.aarch64.rpm` from the GitHub releases page.
 5. For each new release, upload the new RPM to the same application page.
