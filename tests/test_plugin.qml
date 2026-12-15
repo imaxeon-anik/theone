@@ -298,6 +298,9 @@ Item {
             kb.startTouch(7, kb.width / 6, 30 * kb.sy)
             check("tapping not held yet: not armed", !kb.clearArmed, kb.clearArmed)
         },
+        // Nothing: the steps are 600 ms apart, but the time a step itself takes counts against
+        // the 500 ms hold, so give the hold a whole extra step.
+        function () {},
         function () {
             check("holding the chip arms clearing", kb.clearArmed, kb.clearArmed)
             var before = text()
