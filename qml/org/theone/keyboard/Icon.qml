@@ -5,7 +5,7 @@ import QtQuick 2.6
 Canvas {
     id: icon
 
-    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe
+    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe | clipboard
     property color color: "#ffffff"
     property color cutout: "#1f1f1f"  // face details of the emoji icon
     property real scaleFactor: 1
@@ -13,7 +13,7 @@ Canvas {
     readonly property var boxes: ({
         "shift": [28, 25], "shiftOn": [28, 25], "capsLock": [28, 27],
         "backspace": [29, 25], "return": [28, 25], "emoji": [39, 39], "search": [18, 18],
-        "globe": [34, 34]
+        "globe": [34, 34], "clipboard": [22, 27]
     })
     readonly property var box: boxes[name] || [24, 24]
 
@@ -126,6 +126,15 @@ Canvas {
             ctx.moveTo(4.0, 24.6)
             ctx.lineTo(30.0, 24.6)
             ctx.stroke()
+        } else if (name === "clipboard") {
+            // board with a clip on top
+            ctx.lineWidth = 2.2
+            ctx.beginPath()
+            ctx.roundedRect(1.4, 4.0, 19.2, 21.6, 3, 3)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.roundedRect(6.2, 1.2, 9.6, 5.6, 1.6, 1.6)
+            ctx.fill()
         } else if (name === "emoji") {
             ctx.beginPath()
             ctx.arc(19.5, 19.5, 19.5, 0, Math.PI * 2, false)

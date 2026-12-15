@@ -13,13 +13,26 @@ QtObject {
     property bool surroundingTextValid: true
     property string surroundingText: ""
     property int cursorPosition: 0
+    property int anchorPosition: -1     // -1: no selection (tests set it to select text)
     property var actionKeyOverride: null
     property var log: []
     signal autoCapitalizationChanged()
     signal inputMethodReset()
     property var area: null
 
+    function hasSel() { return anchorPosition >= 0 && anchorPosition !== cursorPosition }
+    function dropSel(insert) {
+        var lo = Math.min(anchorPosition, cursorPosition), hi = Math.max(anchorPosition, cursorPosition)
+        anchorPosition = -1
+        surroundingText = surroundingText.slice(0, lo) + insert + surroundingText.slice(hi)
+        cursorPosition = lo + insert.length
+    }
     function sendCommit(text, replaceStart, replaceLength) {
+        if (hasSel() && !replaceLength) {
+            dropSel(text)
+            log.push("commit:" + JSON.stringify(text))
+            return
+        }
         var c = cursorPosition, s = surroundingText
         var a = c + (replaceStart || 0), b = a + (replaceLength || 0)
         surroundingText = s.slice(0, a) + text + s.slice(b)
@@ -27,7 +40,9 @@ QtObject {
         log.push("commit:" + JSON.stringify(text))
     }
     function sendKey(key, mods, text, type) {
-        if (key === Qt.Key_Backspace && cursorPosition > 0) {
+        if (key === Qt.Key_Backspace && hasSel()) {
+            dropSel("")
+        } else if (key === Qt.Key_Backspace && cursorPosition > 0) {
             surroundingText = surroundingText.slice(0, cursorPosition - 1) + surroundingText.slice(cursorPosition)
             cursorPosition -= 1
         } else if (key === Qt.Key_Left) cursorPosition = Math.max(0, cursorPosition - 1)

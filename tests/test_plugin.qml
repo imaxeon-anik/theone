@@ -3,6 +3,7 @@
 // Prints PASS/FAIL lines and quits.
 import QtQuick 2.6
 import com.meego.maliitquick 1.0
+import Sailfish.Silica 1.0
 
 Item {
     id: t
@@ -277,7 +278,127 @@ Item {
             kb.reset()
             check("reset ends the search", !kb.emojiSearch && kb.searchText === "", kb.emojiSearch)
         },
-        // Languages: the globe key, German keys and words, the long-press list.
+        // Paste chip: the clipboard in the bar's left slot while no word is typed.
+        function () {
+            clearText()
+            check("no paste chip with an empty clipboard", !kb.pasteChip && kb.slotItem(0) === (kb.bar[0] || null), "")
+            Clipboard.text = "https://example.com/a b"
+            check("the preview is one line", kb.clipPreview === "https://example.com/a b", JSON.stringify(kb.clipPreview))
+            check("paste chip shows when the clipboard has text",
+                  kb.pasteChip && kb.slotItem(0).paste === true && kb.slotItem(1) === (kb.bar[0] || null),
+                  kb.pasteChip + " " + JSON.stringify(kb.slotItem(0)))
+            tapBar(0)
+            check("tapping the chip pastes the clipboard", text() === "https://example.com/a b", JSON.stringify(text()))
+            clearText()
+            tapChar("h")
+            check("the chip hides while a word is typed", !kb.pasteChip && kb.slotItem(0) === (kb.bar[0] || null),
+                  kb.pasteChip + " " + JSON.stringify(kb.slotItem(0)))
+            tapType("space")
+            check("the chip comes back after a space", kb.pasteChip, kb.pasteChip)
+            kb.startTouch(7, kb.width / 6, 30 * kb.sy)
+            check("tapping not held yet: not armed", !kb.clearArmed, kb.clearArmed)
+        },
+        function () {
+            check("holding the chip arms clearing", kb.clearArmed, kb.clearArmed)
+            var before = text()
+            kb.endTouch(7, kb.width / 6, 30 * kb.sy, false)
+            check("letting go clears the clipboard and types nothing", Clipboard.text === "" && text() === before,
+                  JSON.stringify(Clipboard.text) + " " + JSON.stringify(text()))
+            check("no chip once the clipboard is empty", !kb.pasteChip, kb.pasteChip)
+            Clipboard.text = "secret"
+            kb.startTouch(7, kb.width / 6, 30 * kb.sy)
+            kb.moveTouch(7, kb.width / 2, 30 * kb.sy)
+            kb.endTouch(7, kb.width / 2, 30 * kb.sy, false)
+            check("sliding off the chip does nothing", text() === before && Clipboard.text === "secret",
+                  JSON.stringify(text()))
+            clearText()
+            MInputMethodQuick.hiddenText = true
+        },
+        function () {
+            check("the chip shows where suggestions are off", !kb.predictions && kb.barVisible && kb.pasteChip,
+                  kb.predictions + " " + kb.barVisible + " " + kb.pasteChip)
+            check("no clipboard preview in password fields", kb.hiddenText && kb.clipPreview === "",
+                  kb.hiddenText + " " + JSON.stringify(kb.clipPreview))
+            tapBar(0)
+            check("and pastes there too", text() === "secret", JSON.stringify(text()))
+            MInputMethodQuick.hiddenText = false
+            Clipboard.text = ""
+            clearText()
+        },
+        // Edit bar: Cut | Copy | Paste while text is selected.
+        function () {
+            clearText()
+            Clipboard.text = ""
+            MInputMethodQuick.surroundingText = "hello world"
+            MInputMethodQuick.cursorPosition = 11
+            MInputMethodQuick.anchorPosition = 6
+            check("a selection shows Cut and Copy", kb.editBar && kb.slotItem(0).edit === "cut"
+                  && kb.slotItem(1).edit === "copy" && kb.slotItem(2) === null && kb.word === "",
+                  JSON.stringify([kb.slotItem(0), kb.slotItem(1), kb.slotItem(2)]) + " " + kb.word)
+            tapBar(1)
+            check("Copy puts the selection on the clipboard and leaves the text",
+                  Clipboard.text === "world" && text() === "hello world", JSON.stringify(Clipboard.text) + " " + JSON.stringify(text()))
+            check("Copy shows Copied with a tick", kb.copiedFlash && kb.slotItem(1).text === "Copied \u2713",
+                  JSON.stringify(kb.slotItem(1)))
+            check("no Paste in the edit bar by default (selecting already copies)", kb.slotItem(2) === null,
+                  JSON.stringify(kb.slotItem(2)))
+            kb.editPaste = true
+            check("with editPaste on, Paste joins the bar", kb.slotItem(2) && kb.slotItem(2).edit === "paste",
+                  JSON.stringify(kb.slotItem(2)))
+            tapBar(0)
+            check("the tick goes with the selection", !kb.copiedFlash, kb.copiedFlash)
+            check("Cut copies and deletes the selection", Clipboard.text === "world" && text() === "hello " && !kb.hasSelection,
+                  JSON.stringify(text()) + " " + kb.hasSelection)
+            check("without a selection the bar is back to the paste chip", kb.pasteChip && !kb.editBar, kb.pasteChip)
+            MInputMethodQuick.surroundingText = "hello there"
+            MInputMethodQuick.cursorPosition = 11
+            MInputMethodQuick.anchorPosition = 6
+            tapBar(2)
+            check("Paste replaces the selection", text() === "hello world", JSON.stringify(text()))
+            MInputMethodQuick.hiddenText = true
+            MInputMethodQuick.surroundingText = "secret"
+            MInputMethodQuick.cursorPosition = 6
+            MInputMethodQuick.anchorPosition = 0
+            check("no Cut or Copy in password fields, only Paste",
+                  kb.slotItem(0) && kb.slotItem(0).edit === "paste" && kb.slotItem(1) === null,
+                  JSON.stringify([kb.slotItem(0), kb.slotItem(1)]))
+            kb.editPaste = false
+            MInputMethodQuick.anchorPosition = -1
+            MInputMethodQuick.hiddenText = false
+            // Typing over a selection starts a new word: no autocorrect reaching into the text before it.
+            MInputMethodQuick.surroundingText = "hello world"
+            MInputMethodQuick.cursorPosition = 11
+            MInputMethodQuick.anchorPosition = 6
+            tapChar("x")
+            tapType("space")
+            check("typing over a selection replaces it and keeps the text before",
+                  /^hello \S+ $/.test(text()), JSON.stringify(text()))
+            MInputMethodQuick.anchorPosition = -1
+            // Fast typing: the app has replaced the selection but not reported it yet.
+            MInputMethodQuick.surroundingText = "hello "
+            MInputMethodQuick.cursorPosition = 6
+            kb.word = "world"
+            kb.selectedText = "world"
+            tapChar("x"); tapChar("y")
+            check("fast typing over a selection keeps every letter of the new word",
+                  kb.word === "xy" && !kb.hasSelection && text() === "hello xy", kb.word + " " + JSON.stringify(text()))
+            // Space over a selection, right after another space: just a space, no full stop.
+            MInputMethodQuick.surroundingText = "one two"
+            MInputMethodQuick.cursorPosition = 7
+            kb.resetWord()
+            kb.recent = "two"
+            tapType("space")
+            MInputMethodQuick.cursorPosition = 8
+            MInputMethodQuick.anchorPosition = 4
+            tapType("space")
+            check("space over a selection replaces it, no double-space full stop",
+                  text() === "one  " && !kb.hasSelection, JSON.stringify(text()))
+            MInputMethodQuick.anchorPosition = -1
+            MInputMethodQuick.hiddenText = false
+            Clipboard.text = ""
+            clearText()
+        },
+
         function () {
             clearText()
             check("one language: the emoji key sits below the keys, no globe",

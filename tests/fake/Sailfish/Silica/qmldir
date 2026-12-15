@@ -1,2 +1,3 @@
 module Sailfish.Silica
 singleton Theme 1.0 Theme.qml
+singleton Clipboard 1.0 Clipboard.qml

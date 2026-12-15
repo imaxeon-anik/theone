@@ -33,6 +33,7 @@ Item {
             actionHighlighted: MInputMethodQuick.actionKeyOverride ? MInputMethodQuick.actionKeyOverride.highlighted : false
             actionEnabled: MInputMethodQuick.actionKeyOverride ? MInputMethodQuick.actionKeyOverride.enabled : true
             // No suggestions or autocorrect in passwords, URLs, e-mail and number fields.
+            hiddenText: MInputMethodQuick.hiddenText
             predictions: !MInputMethodQuick.hiddenText
                          && MInputMethodQuick.contentType === Maliit.FreeTextContentType
                          && MInputMethodQuick.predictionEnabled !== false
@@ -88,6 +89,22 @@ Item {
         keyboard.syncContext(text.substring(0, pos), text.substring(pos), force)
     }
 
+    // The selected text, for the edit bar. Maliit reports the selection's other end as
+    // anchorPosition; where it is missing (or no text is reported) there is no edit bar.
+    function updateSelection() {
+        var a = MInputMethodQuick.anchorPosition
+        var c = MInputMethodQuick.cursorPosition
+        var len = MInputMethodQuick.surroundingText.length
+        // Positions outside the reported text (a selection beyond the paragraph the editor
+        // reports) would copy only part of it: no edit bar then.
+        if (a === undefined || a < 0 || a === c || !MInputMethodQuick.surroundingTextValid
+                || a > len || c < 0 || c > len) {
+            keyboard.selectedText = ""
+            return
+        }
+        keyboard.selectedText = MInputMethodQuick.surroundingText.substring(Math.min(a, c), Math.max(a, c))
+    }
+
     function pageForContent() {
         var t = MInputMethodQuick.contentType
         return (t === Maliit.NumberContentType || t === Maliit.PhoneNumberContentType) ? "numbers" : "letters"
@@ -102,9 +119,11 @@ Item {
                              + ", predictionEnabled " + MInputMethodQuick.predictionEnabled
                              + ", predictions " + keyboard.predictions
                              + ", ambience " + keyboard.ambienceMode + " " + keyboard.ambienceColor
-                             + ", theme " + keyboard.themeStatus)
+                             + ", theme " + keyboard.themeStatus
+                             + ", anchor " + MInputMethodQuick.anchorPosition)
                 keyboard.reset()
                 keyboard.page = root.pageForContent()
+                root.updateSelection()
                 root.syncContext(true)
                 root.updateAutoCaps()
                 settle.restart()
@@ -128,9 +147,17 @@ Item {
             keyboard.resetWord()
             root.syncContext(true)
         }
-        onSurroundingTextChanged: { root.syncContext(false); root.updateAutoCaps() }
-        onCursorPositionChanged: { root.syncContext(false); root.updateAutoCaps() }
+        // Selection first, so the word tracking knows whether text is selected.
+        onSurroundingTextChanged: { root.updateSelection(); root.syncContext(false); root.updateAutoCaps() }
+        onCursorPositionChanged: { root.updateSelection(); root.syncContext(false); root.updateAutoCaps() }
         onAutoCapitalizationChanged: root.updateAutoCaps()
+    }
+
+    // Not every Maliit reports the anchor; ignore the signal where it does not exist.
+    Connections {
+        target: MInputMethodQuick
+        ignoreUnknownSignals: true
+        onAnchorPositionChanged: root.updateSelection()
     }
 
     // And once more after the editor has settled, in case a value arrived without a signal.

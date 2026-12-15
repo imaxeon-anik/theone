@@ -48,7 +48,15 @@ Item {
         { name: "silica-swedish", page: "letters", shift: 0, popup: -1, accent: -1, word: "", wall: 0, langs: ["en", "sv"], lang: "sv",
           amb: { mode: "silica", light: false, highlight: "#c680ff", dimmer: "#1c0b2e" } },
         { name: "silica-light-accents", page: "letters", shift: 0, popup: -1, accent: 2, word: "hel", wall: 2,
-          amb: { mode: "silica", light: true, highlight: "#1f6fd6", dimmer: "#e6eefa", primary: "#000000" } }
+          amb: { mode: "silica", light: true, highlight: "#1f6fd6", dimmer: "#e6eefa", primary: "#000000" } },
+        // Paste chip: the clipboard in the bar's left slot; held, it clears the clipboard.
+        { name: "paste-chip", page: "letters", shift: 1, popup: -1, accent: -1, word: "", clip: "https://duckduckgo.com/?q=sailfish" },
+        { name: "paste-clear", page: "letters", shift: 1, popup: -1, accent: -1, word: "", clip: "https://duckduckgo.com/?q=sailfish", armed: true },
+        { name: "paste-numbers", page: "numbers", shift: 0, popup: -1, accent: -1, word: "", clip: "0412 345 678" },
+        { name: "edit-bar", page: "letters", shift: 0, popup: -1, accent: -1, word: "", sel: "world", clip: "https://duckduckgo.com/?q=sailfish" },
+        { name: "edit-bar-copied", page: "letters", shift: 0, popup: -1, accent: -1, word: "", sel: "world", copied: true },
+        { name: "silica-purple-paste", page: "letters", shift: 0, popup: -1, accent: -1, word: "", wall: 0, clip: "See you at 6",
+          amb: { mode: "silica", light: false, highlight: "#c680ff", dimmer: "#1c0b2e" } }
     ]
     property int current: 0
     property int wall: -1
@@ -94,6 +102,11 @@ Item {
         kb.actionLabel = s.go ? "Go" : ""
         kb.actionHighlighted = !!s.go
         kb.word = s.word || ""
+        kb.previewClipboard = s.clip !== undefined ? s.clip : null
+        kb.clearArmed = !!s.armed
+        kb.selectedText = s.sel || ""
+        kb.copiedFlash = !!s.copied
+        kb.barPressed = s.armed ? 0 : -1
         kb.updateBar()
         kb.langMenuIndex = s.menu || 0
         kb.langMenuKey = s.menu !== undefined ? kb.keys.filter(function (k) { return k.type === "globe" })[0] : null
