@@ -17,26 +17,51 @@ var FREQ = 0.55        // weight of word frequency against shape
 
 var centre = null      // letter -> { x, y }
 var index = null       // "first+last letter" -> [word rank, ...], most common first
+var builtFor = ""      // the language (Predict.js) centre and index belong to
+
+// Start over when the language changed: other keys, other words.
+function sync() {
+    if (builtFor === P.lang)
+        return
+    centre = null
+    index = null
+    keysCache = Object.create(null)
+    builtFor = P.lang
+}
 
 function centres() {
+    sync()
     if (centre)
         return centre
     centre = {}
-    var keys = L.keysFor("letters")
+    var keys = L.keysFor("letters", P.lang, false)
     for (var i = 0; i < keys.length; ++i) {
         var k = keys[i]
-        if (k.type === "char")
+        if (k.type === "char" && k.ch !== "'")
             centre[k.ch] = { x: k.x + k.w / 2, y: k.y + k.h / 2 }
     }
     return centre
 }
 
-// The letters a word is swiped through: no apostrophes or accents, no doubled letters.
+// The key a letter is typed on: its own ("ü" on the German keyboard), else the key of
+// the letter without its accent. "" when there is none.
+function keyChar(c) {
+    var k = centres()
+    if (k[c])
+        return c
+    var f = P.fold(c)
+    return k[f] ? f : ""
+}
+
+// The letters a word is swiped through: no apostrophes, no doubled letters.
 function keysOf(w) {
-    var f = P.fold(w), out = ""
-    for (var i = 0; i < f.length; ++i) {
-        var c = f.charAt(i)
-        if (c < "a" || c > "z")
+    var out = ""
+    for (var i = 0; i < w.length; ++i) {
+        var ch = w.charAt(i)
+        if (ch === "'")
+            continue
+        var c = keyChar(ch)
+        if (c === "")
             return ""
         if (c !== out.charAt(out.length - 1))
             out += c
@@ -47,22 +72,20 @@ function keysOf(w) {
 // Index only the first and last letters here (fast); a word's full key sequence is
 // worked out the first time a swipe could match it.
 function buildIndex() {
+    sync()
     if (index)
         return
     P.init()
     index = Object.create(null)
-    var plain = /^[a-z]+$/
     for (var i = 0; i < P.words.length; ++i) {
         var w = P.words[i]
         var b = P.bareOf[i]
-        if (!plain.test(b)) {
-            b = P.fold(w)
-            if (!plain.test(b))
-                continue
-        }
         if (b.length < 2 || (w in P.hidden))
             continue
-        var key = b.charAt(0) + b.charAt(b.length - 1)
+        var first = keyChar(b.charAt(0)), last = keyChar(b.charAt(b.length - 1))
+        if (first === "" || last === "")
+            continue
+        var key = first + last
         var list = index[key]
         if (!list)
             list = index[key] = []

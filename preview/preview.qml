@@ -40,6 +40,13 @@ Item {
           amb: { mode: "silica", light: false, highlight: "#c680ff", dimmer: "#1c0b2e" } },
         { name: "silica-purple-search", page: "letters", shift: 0, popup: -1, accent: -1, wall: 0, search: "cat",
           amb: { mode: "silica", light: false, highlight: "#c680ff", dimmer: "#1c0b2e" } },
+        // Languages: the globe key below the keys, the emoji key next to 123.
+        { name: "german", page: "letters", shift: 1, popup: -1, accent: -1, word: "", langs: ["en", "de"], lang: "de" },
+        { name: "german-suggest", page: "letters", shift: 0, popup: -1, accent: -1, word: "madchen", langs: ["en", "de"], lang: "de" },
+        { name: "french", page: "letters", shift: 0, popup: -1, accent: -1, word: "tres", langs: ["en", "fr"], lang: "fr" },
+        { name: "language-menu", page: "letters", shift: 0, popup: -1, accent: -1, word: "", langs: ["en", "de", "fr"], lang: "de", menu: 1 },
+        { name: "silica-swedish", page: "letters", shift: 0, popup: -1, accent: -1, word: "", wall: 0, langs: ["en", "sv"], lang: "sv",
+          amb: { mode: "silica", light: false, highlight: "#c680ff", dimmer: "#1c0b2e" } },
         { name: "silica-light-accents", page: "letters", shift: 0, popup: -1, accent: 2, word: "hel", wall: 2,
           amb: { mode: "silica", light: true, highlight: "#1f6fd6", dimmer: "#e6eefa", primary: "#000000" } }
     ]
@@ -75,6 +82,8 @@ Item {
     }
 
     function apply(s) {
+        kb.previewLanguages = s.langs || null
+        kb.setLanguage(s.lang || "en")
         kb.page = s.page
         kb.shiftState = s.shift
         kb.popupKey = s.popup >= 0 ? kb.keys[s.popup] : null
@@ -86,6 +95,8 @@ Item {
         kb.actionHighlighted = !!s.go
         kb.word = s.word || ""
         kb.updateBar()
+        kb.langMenuIndex = s.menu || 0
+        kb.langMenuKey = s.menu !== undefined ? kb.keys.filter(function (k) { return k.type === "globe" })[0] : null
         if (s.search !== undefined) {
             kb.startEmojiSearch()
             kb.searchText = s.search

@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import QtQml 2.2
 import Sailfish.Silica 1.0
 import Nemo.Configuration 1.0
 import Nemo.DBus 2.0
@@ -10,12 +11,47 @@ Page {
     property bool active: false
     property bool switching: false
     readonly property var modes: ["off", "silica"]
-    readonly property int learnedCount: {
-        try {
-            return Object.keys(JSON.parse(String(learned.value)).w || {}).length
-        } catch (e) {
-            return 0
+    // The keyboard's languages (its own table is Languages.js in the keyboard module).
+    readonly property var languageCodes: ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi"]
+    readonly property var languageNames: ({
+        en: "English", de: "Deutsch", fr: "Français", es: "Español", it: "Italiano",
+        pt: "Português (Brasil)", nl: "Nederlands", sv: "Svenska", da: "Dansk", nb: "Norsk bokmål", fi: "Suomi"
+    })
+    readonly property var enabledLanguages: {
+        var out = [], parts = String(languages.value).split(",")
+        for (var i = 0; i < parts.length; ++i)
+            if (languageCodes.indexOf(parts[i]) >= 0 && out.indexOf(parts[i]) < 0)
+                out.push(parts[i])
+        return out.length > 0 ? out : ["en"]
+    }
+    function toggleLanguage(code) {
+        var list = enabledLanguages.slice()
+        var i = list.indexOf(code)
+        if (i >= 0) {
+            if (list.length === 1)
+                return              // one language always stays on
+            list.splice(i, 1)
+        } else {
+            list.push(code)
         }
+        languages.value = list.join(",")
+    }
+    // Learned words of every language: one dconf key each (.../learned is English).
+    property int learnedRevision: 0
+    readonly property int learnedCount: {
+        learnedRevision
+        var n = 0
+        for (var i = 0; i < learnedValues.count; ++i) {
+            try {
+                n += Object.keys(JSON.parse(String(learnedValues.objectAt(i).value)).w || {}).length
+            } catch (e) {
+            }
+        }
+        return n
+    }
+    function forgetLearned() {
+        for (var i = 0; i < learnedValues.count; ++i)
+            learnedValues.objectAt(i).value = ""
     }
 
     // theOne is on when Maliit's config names it as the active plugin.
@@ -79,9 +115,20 @@ Page {
     }
 
     ConfigurationValue {
-        id: learned
-        key: "/apps/theone-keyboard/learned"
-        defaultValue: ""
+        id: languages
+        key: "/apps/theone-keyboard/languages"
+        defaultValue: "en"
+    }
+
+    Instantiator {
+        id: learnedValues
+        model: page.languageCodes
+        onObjectAdded: page.learnedRevision++
+        delegate: ConfigurationValue {
+            key: modelData === "en" ? "/apps/theone-keyboard/learned" : "/apps/theone-keyboard/learned-" + modelData
+            defaultValue: ""
+            onValueChanged: page.learnedRevision++
+        }
     }
 
     RemorsePopup { id: remorse }
@@ -149,6 +196,31 @@ Page {
                 }
             }
 
+            SectionHeader { text: "Languages" }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.highlightColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: page.enabledLanguages.length > 1
+                      ? "Tap the globe key below the keys to switch language, or hold it to pick one. Each language has its own keys, suggestions and learned words."
+                      : "Turn on more than one to get a globe key for switching. Each language has its own keys, suggestions and learned words."
+            }
+
+            Repeater {
+                model: page.languageCodes
+                delegate: TextSwitch {
+                    text: page.languageNames[modelData]
+                    automaticCheck: false
+                    checked: page.enabledLanguages.indexOf(modelData) >= 0
+                    // The last language that is on can't be turned off.
+                    enabled: !checked || page.enabledLanguages.length > 1
+                    onClicked: page.toggleLanguage(modelData)
+                }
+            }
+
             SectionHeader { text: "Typing" }
 
             TextSwitch {
@@ -181,7 +253,7 @@ Page {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Forget learned words"
                 enabled: page.learnedCount > 0
-                onClicked: remorse.execute("Forgetting learned words", function() { learned.value = "" })
+                onClicked: remorse.execute("Forgetting learned words", function() { page.forgetLearned() })
             }
         }
 

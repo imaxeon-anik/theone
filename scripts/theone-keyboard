@@ -5,6 +5,7 @@
 #     theone-keyboard style classic | sailfish
 #     theone-keyboard keys standard | wide
 #     theone-keyboard swipe on | off
+#     theone-keyboard languages en,de,fr   (the globe key switches between them)
 #     theone-keyboard debug on | off     (log what the keyboard sees to the journal)
 set -u
 # dconf needs the session bus, which an SSH login doesn't set up.
@@ -85,6 +86,25 @@ swipe)
     *) echo "usage: theone-keyboard swipe on|off" >&2; exit 2 ;;
     esac
     ;;
+languages)
+    KEY=/apps/theone-keyboard/languages
+    ALL="en de fr es it pt nl sv da nb fi"
+    case "${2:-}" in
+    "")
+        v=$(dconf read "$KEY" 2>/dev/null | tr -d "'")
+        echo "${v:-en}"
+        ;;
+    *)
+        for c in $(echo "$2" | tr ',' ' '); do
+            case " $ALL " in
+            *" $c "*) ;;
+            *) echo "unknown language: $c (choose from: $ALL)" >&2; exit 2 ;;
+            esac
+        done
+        dconf write "$KEY" "'$2'" && echo "Languages: $2"
+        ;;
+    esac
+    ;;
 debug)
     case "${2:-}" in
     on) dconf write /apps/theone-keyboard/debug true && echo "theOne logging is on (journalctl)." ;;
@@ -93,7 +113,7 @@ debug)
     esac
     ;;
 *)
-    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|debug [on|off]" >&2
+    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|languages [en,de,...]|debug [on|off]" >&2
     exit 2
     ;;
 esac

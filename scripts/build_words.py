@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Build qml/org/theone/keyboard/Words.js from data/en_50k.txt.
+"""Build theOne's word lists.
+
+English: qml/org/theone/keyboard/Words.js from data/en_50k.txt (below).
+Other languages: qml/org/theone/keyboard/lang/<code>_words.js from data/<code>_50k.txt
+and data/<code>_cased.txt (see scripts/fetch_words.py and build_language() here).
 
 data/en_50k.txt is the English 50k list from hermitdave/FrequencyWords
 (OpenSubtitles 2018 counts, CC BY-SA 4.0). The subtitles tokenizer splits
@@ -8,89 +12,176 @@ drops the fragments and the apostrophe-less typos ("dont", "im") that would
 otherwise stop autocorrect, and keeps words on data/blocklist.txt out of the
 suggestions (they are still known, so they are never "corrected").
 
-    python3 scripts/build_words.py
+    python3 scripts/build_words.py [code ...]     (default: every language)
 """
-import math
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from languages import LANGS  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "data", "en_50k.txt")
 BLOCK = os.path.join(ROOT, "data", "blocklist.txt")
 OUT = os.path.join(ROOT, "qml", "org", "theone", "keyboard", "Words.js")
 
-WORD = re.compile(r"^[a-zà-öø-ÿ]+$")
+LANG_DIR = os.path.join(ROOT, "qml", "org", "theone", "keyboard", "lang")
 
-counts = {}
-for line in open(SRC, encoding="utf-8"):
-    w, c = line.split()
-    counts[w] = counts.get(w, 0) + int(c)
 
-out = {}
-for w, c in counts.items():
-    if WORD.match(w) and (len(w) > 1 or w in ("a", "i")):
-        out[w] = c
+def build_english():
+    WORD = re.compile(r"^[a-zà-öø-ÿ]+$")
 
-# n't: the stem fragment ("don", "isn") only ever occurs in the contraction.
-NT = ["don", "doesn", "didn", "isn", "wasn", "couldn", "wouldn", "shouldn", "haven",
-      "hasn", "hadn", "aren", "weren", "ain", "mustn", "needn"]
-used_t = 0
-for stem in NT:
-    c = counts.get(stem, 0)
-    out.pop(stem, None)
-    out[stem + "'t"] = c
-    used_t += c
-rest_t = max(counts.get("'t", 0) - used_t, 0)
-out["can't"] = int(rest_t * 0.7)
-out["won't"] = int(rest_t * 0.3)
+    counts = {}
+    for line in open(SRC, encoding="utf-8"):
+        w, c = line.split()
+        counts[w] = counts.get(w, 0) + int(c)
 
-out["i'm"] = counts.get("'m", 0)
+    out = {}
+    for w, c in counts.items():
+        if WORD.match(w) and (len(w) > 1 or w in ("a", "i")):
+            out[w] = c
 
-CLITICS = {
-    "'s": (["it", "that", "what", "he", "she", "there", "let", "here", "who", "where",
-            "how", "everything", "nothing", "something", "someone", "everyone"], 0.25),
-    "'re": (["you", "we", "they", "who", "what"], 0.2),
-    "'ve": (["i", "you", "we", "they", "would", "could", "should", "might", "must", "who"], 0.06),
-    "'ll": (["i", "you", "we", "he", "she", "they", "it", "that", "there", "who"], 0.08),
-    "'d": (["i", "you", "he", "she", "we", "they", "it", "that", "who"], 0.05),
-}
-for clitic, (bases, share) in CLITICS.items():
-    for b in bases:
-        out[b + clitic] = int(counts.get(b, 0) * share)
-out["y'all"] = 5000
-out["o'clock"] = counts.get("clock", 0) // 2
+    # n't: the stem fragment ("don", "isn") only ever occurs in the contraction.
+    NT = ["don", "doesn", "didn", "isn", "wasn", "couldn", "wouldn", "shouldn", "haven",
+          "hasn", "hadn", "aren", "weren", "ain", "mustn", "needn"]
+    used_t = 0
+    for stem in NT:
+        c = counts.get(stem, 0)
+        out.pop(stem, None)
+        out[stem + "'t"] = c
+        used_t += c
+    rest_t = max(counts.get("'t", 0) - used_t, 0)
+    out["can't"] = int(rest_t * 0.7)
+    out["won't"] = int(rest_t * 0.3)
 
-# Fragments left behind by the split, and apostrophe-less spellings of contractions
-# that are typos rather than words ("dont", "youre"), so autocorrect can fix them.
-for frag in ["t", "s", "m", "ll", "ve", "re", "d", "o", "y"]:
-    out.pop(frag, None)
-REAL = {"well", "were", "its", "lets", "hell", "shell", "wed", "ill", "id", "shed"}
-for w in list(out):
-    if "'" in w:
-        bare = w.replace("'", "")
-        if bare in out and bare not in REAL:
-            del out[bare]
+    out["i'm"] = counts.get("'m", 0)
 
-blocked = set()
-if os.path.exists(BLOCK):
-    for line in open(BLOCK, encoding="utf-8"):
-        line = line.strip()
-        if line and not line.startswith("#"):
-            blocked.add(line)
+    CLITICS = {
+        "'s": (["it", "that", "what", "he", "she", "there", "let", "here", "who", "where",
+                "how", "everything", "nothing", "something", "someone", "everyone"], 0.25),
+        "'re": (["you", "we", "they", "who", "what"], 0.2),
+        "'ve": (["i", "you", "we", "they", "would", "could", "should", "might", "must", "who"], 0.06),
+        "'ll": (["i", "you", "we", "he", "she", "they", "it", "that", "there", "who"], 0.08),
+        "'d": (["i", "you", "he", "she", "we", "they", "it", "that", "who"], 0.05),
+    }
+    for clitic, (bases, share) in CLITICS.items():
+        for b in bases:
+            out[b + clitic] = int(counts.get(b, 0) * share)
+    out["y'all"] = 5000
+    out["o'clock"] = counts.get("clock", 0) // 2
 
-ranked = sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))
-shown = [w for w, c in ranked if w not in blocked and c > 0]
-hidden = [w for w, c in ranked if w in blocked]
+    # Fragments left behind by the split, and apostrophe-less spellings of contractions
+    # that are typos rather than words ("dont", "youre"), so autocorrect can fix them.
+    for frag in ["t", "s", "m", "ll", "ve", "re", "d", "o", "y"]:
+        out.pop(frag, None)
+    REAL = {"well", "were", "its", "lets", "hell", "shell", "wed", "ill", "id", "shed"}
+    for w in list(out):
+        if "'" in w:
+            bare = w.replace("'", "")
+            if bare in out and bare not in REAL:
+                del out[bare]
 
-with open(OUT, "w", encoding="utf-8") as f:
-    f.write(".pragma library\n")
-    f.write("// Generated by scripts/build_words.py from data/en_50k.txt. Do not edit.\n")
-    f.write("// Word list: hermitdave/FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0.\n")
-    f.write("// WORDS is ordered from most to least common. HIDDEN words are known but\n")
-    f.write("// never suggested.\n")
-    f.write('var WORDS = "%s"\n' % " ".join(shown))
-    f.write('var HIDDEN = "%s"\n' % " ".join(hidden))
-    f.write("// The same words in alphabetical order, for prefix lookups.\n")
-    f.write('var SORTED = "%s"\n' % " ".join(sorted(shown)))
+    blocked = set()
+    if os.path.exists(BLOCK):
+        for line in open(BLOCK, encoding="utf-8"):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                blocked.add(line)
 
-print("%d words, %d hidden, %d KB" % (len(shown), len(hidden), os.path.getsize(OUT) // 1024))
+    ranked = sorted(out.items(), key=lambda kv: (-kv[1], kv[0]))
+    shown = [w for w, c in ranked if w not in blocked and c > 0]
+    hidden = [w for w, c in ranked if w in blocked]
+
+    with open(OUT, "w", encoding="utf-8") as f:
+        f.write(".pragma library\n")
+        f.write("// Generated by scripts/build_words.py from data/en_50k.txt. Do not edit.\n")
+        f.write("// Word list: hermitdave/FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0.\n")
+        f.write("// WORDS is ordered from most to least common. HIDDEN words are known but\n")
+        f.write("// never suggested.\n")
+        f.write('var WORDS = "%s"\n' % " ".join(shown))
+        f.write('var HIDDEN = "%s"\n' % " ".join(hidden))
+        f.write("// The same words in alphabetical order, for prefix lookups.\n")
+        f.write('var SORTED = "%s"\n' % " ".join(sorted(shown)))
+
+    print("%d words, %d hidden, %d KB" % (len(shown), len(hidden), os.path.getsize(OUT) // 1024))
+
+
+def build_language(code):
+    """Generic list: words of letters (an apostrophe inside is fine: "aujourd'hui").
+    Tokens ending in an apostrophe are French and Italian elisions ("l'", "qu'"),
+    which the subtitles tokenizer split off the next word; they go to ELISIONS so
+    "l'homme" is checked as "l'" + "homme". CASED holds the display form of words
+    written with a capital (German nouns, names)."""
+    counts = {}
+    for line in open(os.path.join(ROOT, "data", code + "_50k.txt"), encoding="utf-8"):
+        parts = line.split()
+        if len(parts) == 2:
+            counts[parts[0]] = counts.get(parts[0], 0) + int(parts[1])
+    path = os.path.join(ROOT, "data", code + "_typos.txt")
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            counts.pop(line.strip(), None)      # "nao": autocorrect makes it "não"
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    latin = lambda w: all(ord(ch) < 0x250 for ch in w)
+    shown, elisions = [], []
+    for i, (w, c) in enumerate(ranked):
+        if not latin(w):
+            continue
+        if w.endswith("'") and w[:-1].isalpha() and "'" not in w[:-1]:
+            if i < 3000:
+                elisions.append(w)
+            continue
+        if w.startswith("'") or w.endswith("'") or not w.replace("'", "").isalpha():
+            continue
+        if len(w) == 1 and i >= 300:
+            continue
+        shown.append(w)
+    known = set(shown)
+    # "piu'", "perche'": an accent typed as an apostrophe (più, perché), not an elision.
+    ACCENTED = {"a": "àá", "e": "èé", "i": "ìí", "o": "òó", "u": "ùú"}
+    elisions = [w for w in elisions if w == "po'"
+                or not any(w[:-2] + a in known for a in ACCENTED.get(w[-2], ""))]
+    cased = []
+    path = os.path.join(ROOT, "data", code + "_cased.txt")
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            form = line.strip()
+            if form and form.lower() in known:
+                cased.append(form)
+
+    os.makedirs(LANG_DIR, exist_ok=True)
+    out = os.path.join(LANG_DIR, code + "_words.js")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(".pragma library\n")
+        f.write("// Generated by scripts/build_words.py from data/%s_50k.txt, _cased.txt and _typos.txt.\n" % code)
+        f.write("// Do not edit. Word list: hermitdave/FrequencyWords (OpenSubtitles 2018), CC BY-SA 4.0;\n")
+        f.write("// capitals from Wiktionary page titles, CC BY-SA 4.0.\n")
+        f.write("// WORDS is ordered from most to least common; SORTED is alphabetical.\n")
+        f.write('var WORDS = "%s"\n' % " ".join(shown))
+        f.write('var HIDDEN = ""\n')
+        f.write('var SORTED = "%s"\n' % " ".join(sorted(shown)))
+        f.write('var CASED = "%s"\n' % " ".join(cased))
+        f.write('var ELISIONS = "%s"\n' % " ".join(elisions))
+    # The keyboard loads this file when the language is first used (Keyboard.qml).
+    with open(os.path.join(LANG_DIR, code + ".qml"), "w", encoding="utf-8") as f:
+        f.write("// Generated by scripts/build_words.py. Do not edit.\n")
+        f.write("// Keyboard.qml loads this when the language is first used.\n")
+        f.write("import QtQuick 2.6\n")
+        f.write('import "%s_words.js" as W\n' % code)
+        f.write('import "%s_emoji.js" as E\n\n' % code)
+        f.write("QtObject {\n")
+        f.write("    function words() {\n")
+        f.write("        return { WORDS: W.WORDS, HIDDEN: W.HIDDEN, SORTED: W.SORTED, CASED: W.CASED, ELISIONS: W.ELISIONS }\n")
+        f.write("    }\n")
+        f.write("    function emoji() { return E.NAMES }\n")
+        f.write("}\n")
+    print("%s: %d words, %d with a capital, %d elisions, %d KB"
+          % (code, len(shown), len(cased), len(elisions), os.path.getsize(out) // 1024))
+
+
+for code in (sys.argv[1:] or list(LANGS)):
+    if code == "en":
+        build_english()
+    else:
+        build_language(code)

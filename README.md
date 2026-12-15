@@ -17,7 +17,7 @@ the emoji are Google's Noto Emoji.
 - Shift: tap for one capital, double-tap for caps lock; automatic capitals at sentence start
 - Double space types ". "
 - Long-press a letter for accents; long-press or drag the space bar to move the cursor
-- English suggestion bar like iOS: the typed word in quotes, the autocorrection
+- Suggestion bar like iOS: the typed word in quotes, the autocorrection
   highlighted, and next-word predictions after a space
 - Autocorrect on space, punctuation and return; backspace right after a correction
   undoes it, and the keyboard then keeps that word
@@ -26,6 +26,8 @@ the emoji are Google's Noto Emoji.
 - No suggestions or autocorrect in password, URL, e-mail and number fields
 - Number (`123`), symbol (`#+=`) and emoji pages
 - Emoji search: tap **Search Emoji** on the emoji page and type a word ("pizza", "heart")
+- Eleven languages, each with its own keys, suggestions, autocorrect, learned words
+  and emoji search (see below); a globe key switches between the ones you turn on
 - Optional Sailfish style that follows your ambience, and a Wide key size (see below)
 - Settings page: **Settings → System → theOne keyboard**
 - Optional swipe typing: slide across the letters to write a word (off by default)
@@ -89,6 +91,31 @@ about one key still just moves to the neighbouring letter, so for two-letter wor
 neighbouring keys ("as", "we") tap instead. Swiping is off in password, URL, e-mail and
 number fields.
 
+## Languages
+
+English, Deutsch, Français, Español, Italiano, Português (Brasil), Nederlands, Svenska,
+Dansk, Norsk bokmål and Suomi. Turn on the ones you write in under **Settings → System →
+theOne keyboard → Languages**, or:
+
+```bash
+theone-keyboard languages en,de,fr
+```
+
+![German keyboard with a suggestion, and the globe key's language list](docs/languages.png)
+
+With two or more, a globe key appears below the keys and the emoji key moves next to
+`123`, as on iOS. Tap the globe for the next language, or hold it and slide to one. The
+space bar shows the language in use.
+
+Each language has the iPhone's layout for it: QWERTZ with ü, ö and ä for German, AZERTY
+with an apostrophe key for French, ñ for Spanish, å, ä and ö (or æ and ø) for the Nordic
+languages. Suggestions and autocorrect add missing accents ("tres" → "très", "nao" →
+"não"), capitalise German nouns ("haus" → "Haus"), and leave French and Italian
+elisions alone ("l'école"). Swipe typing uses the language's keys, and emoji search
+understands its words as well as English ones ("herz", "cœur").
+
+## Troubleshooting
+
 If the keyboard ever fails to appear, run `theone-keyboard off` over SSH or from a
 terminal with a hardware keyboard. Uninstalling the RPM also restores the stock keyboard.
 
@@ -97,11 +124,13 @@ terminal with a hardware keyboard. Uninstalling the RPM also restores the stock 
 - `scripts/preview.sh` renders every keyboard state to `preview/out/` on the VM.
 - `python3 scripts/compare.py` compares the letter page with a reference screenshot of your
   own at `preview/local/reference.png` (kept out of the repo).
-- `python3 scripts/build_words.py` regenerates `Words.js` from `data/en_50k.txt`.
-- `python3 scripts/build_emoji_names.py` regenerates `EmojiNames.js` from Unicode CLDR.
+- `python3 scripts/fetch_words.py` downloads the other languages' word lists into `data/`.
+- `python3 scripts/build_words.py` regenerates `Words.js` and `lang/<code>_words.js` from `data/`.
+- `python3 scripts/build_emoji_names.py` regenerates `EmojiNames.js` and `lang/<code>_emoji.js` from Unicode CLDR.
 - `tests/test_predict.qml` checks suggestions and autocorrect against common typos.
 - `tests/test_swipe.qml` checks the swipe decoder with drawn, wobbly paths.
 - `tests/test_emoji.qml` checks emoji search results.
+- `tests/test_languages.qml` checks every language's keys, suggestions, swipe and emoji search.
 - `tests/test_plugin.qml` drives `plugin/theone.qml` against a fake Maliit server:
 
 ```bash
@@ -109,6 +138,7 @@ ssh sfbuild 'cd ~/src/theone/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND
 ssh sfbuild 'cd ~/src/theone/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmlscene test_predict.qml'
 ssh sfbuild 'cd ~/src/theone/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmlscene test_swipe.qml'
 ssh sfbuild 'cd ~/src/theone/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmlscene test_emoji.qml'
+ssh sfbuild 'cd ~/src/theone/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software qmlscene test_languages.qml'
 ```
 
 ## Layout
@@ -119,7 +149,9 @@ ssh sfbuild 'cd ~/src/theone/tests && QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND
 | `qml/org/theone/keyboard/` | The keyboard module, installed to `/usr/share/maliit/plugins/` |
 | `qml/org/theone/keyboard/Predict.js` | Suggestions, autocorrect and learning |
 | `qml/org/theone/keyboard/Swipe.js` | Swipe typing: matches the drawn path to words |
+| `qml/org/theone/keyboard/Languages.js` | The languages: names, letter rows, accents |
 | `qml/org/theone/keyboard/Words.js` | Generated English word list (do not edit) |
+| `qml/org/theone/keyboard/lang/` | Generated word lists and emoji names of the other languages (do not edit) |
 | `qml/org/theone/keyboard/EmojiNames.js` | Generated emoji names and keywords for search (do not edit) |
 | `scripts/theone-keyboard` | On/off switch (edits `~/.config/maliit.org/server.conf`) |
 | `rpm/theone-keyboard.spec` | Package spec |
@@ -130,15 +162,19 @@ theOne's code is under the MIT License (`LICENSE`). The bundled parts keep their
 
 Inter font: SIL Open Font License 1.1 (`qml/org/theone/keyboard/fonts/Inter-LICENSE.txt`).
 
-English word list: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by
-Hermit Dave, built from OpenSubtitles 2018, licensed CC BY-SA 4.0. `data/en_50k.txt` is
-the original file; `Words.js` is derived from it and carries the same licence.
+Word lists: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by
+Hermit Dave, built from OpenSubtitles 2018, licensed CC BY-SA 4.0. `data/<code>_50k.txt`
+are the original files. Which words take a capital and which unaccented spellings are
+typos comes from [Wiktionary](https://www.wiktionary.org/) page titles and categories,
+also CC BY-SA 4.0 (`data/<code>_cased.txt`, `data/<code>_typos.txt`). `Words.js` and
+`lang/<code>_words.js` are derived from these and carry the same licence.
 
 Emoji pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) 3D set by Google,
 downloaded with `scripts/fetch_emoji.py` into `qml/org/theone/keyboard/emoji/` (licence in
 `emoji/LICENSE`). Qt 5.6 on Sailfish can't draw colour emoji fonts, so the emoji page shows
 these pictures; the emoji you type are still normal text, drawn by the app.
 
-Emoji search words: English emoji names and keywords from
+Emoji search words: emoji names and keywords in each language from
 [Unicode CLDR](https://github.com/unicode-org/cldr) (release 49), Unicode License v3.
-`scripts/build_emoji_names.py` writes them to `EmojiNames.js`, with the licence at the top.
+`scripts/build_emoji_names.py` writes them to `EmojiNames.js` and `lang/<code>_emoji.js`,
+with the licence at the top.

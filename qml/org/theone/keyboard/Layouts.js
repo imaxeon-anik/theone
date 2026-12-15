@@ -1,5 +1,6 @@
 .pragma library
 .import "EmojiNames.js" as N
+.import "Languages.js" as G
 
 // All geometry is in "reference units": the keyboard is designed on a 618 x 495 canvas
 // (the reference screenshot) and scaled to the real screen by Keyboard.qml.
@@ -45,7 +46,29 @@ function spread(chars, row) {
     return charRow(chars, ROW3_X, w + GAP, w, row)
 }
 
-function bottomRow(modeLabel, modeTarget) {
+// A row of letters: 10 keys fill the width, 9 sit half a key in, 11 (German, Swedish
+// and so on) are narrower. The third row sits between shift and backspace.
+function letterRow(chars, row) {
+    var n = chars.length
+    if (row === 2)
+        return n === 7 ? charRow(chars, ROW3_X, PITCH, KEY_W, 2) : spread(chars, 2)
+    if (n === 9)
+        return charRow(chars, MARGIN + PITCH / 2, PITCH, KEY_W, row)
+    var w = (REF_W - 2 * MARGIN - (n - 1) * GAP) / n
+    return charRow(chars, MARGIN, w + GAP, w, row)
+}
+
+// With more than one language the strip below the keys holds the globe key, and the
+// emoji key moves next to 123, as on iOS.
+function bottomRow(modeLabel, modeTarget, multi) {
+    if (multi)
+        return [
+            { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 70, row: 3 },
+            { type: "emoji", x: 88, w: 70, row: 3 },
+            { type: "space", x: 167, w: 288, row: 3 },
+            { type: "return", x: 465, w: 144, row: 3 },
+            { type: "globe", x: 9, w: 102, row: 4, bare: true }
+        ]
     return [
         { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 142, row: 3 },
         { type: "space", x: 161, w: 294, row: 3 },
@@ -54,7 +77,14 @@ function bottomRow(modeLabel, modeTarget) {
     ]
 }
 
-function finish(keys) {
+function accentsFor(ch, lang) {
+    var extra = G.get(lang).accents
+    if (extra && extra.hasOwnProperty(ch))
+        return extra[ch]
+    return ACCENTS[ch] || ""
+}
+
+function finish(keys, lang) {
     for (var i = 0; i < keys.length; ++i) {
         var k = keys[i]
         k.index = i
@@ -65,12 +95,13 @@ function finish(keys) {
             k.y = BAND[4][0]
             k.h = BAND[4][1] - BAND[4][0]
         }
-        k.accents = (k.type === "char" && ACCENTS[k.ch]) ? ACCENTS[k.ch] : ""
+        k.accents = k.type === "char" ? accentsFor(k.ch, lang) : ""
     }
     return keys
 }
 
-function keysFor(page) {
+// lang: a Languages.js code (default English); multi: more than one language is on.
+function keysFor(page, lang, multi) {
     var keys
     if (page === "numbers") {
         keys = charRow("1234567890".split(""), MARGIN, PITCH, KEY_W, 0)
@@ -78,23 +109,24 @@ function keysFor(page) {
             .concat([{ type: "mode", label: "#+=", target: "symbols", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("ABC", "letters"))
+            .concat(bottomRow("ABC", "letters", multi))
     } else if (page === "symbols") {
         keys = charRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"], MARGIN, PITCH, KEY_W, 1))
             .concat([{ type: "mode", label: "123", target: "numbers", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("ABC", "letters"))
+            .concat(bottomRow("ABC", "letters", multi))
     } else {
-        keys = charRow("qwertyuiop".split(""), MARGIN, PITCH, KEY_W, 0)
-            .concat(charRow("asdfghjkl".split(""), MARGIN + PITCH / 2, PITCH, KEY_W, 1))
+        var rows = G.get(lang).rows
+        keys = letterRow(rows[0].split(""), 0)
+            .concat(letterRow(rows[1].split(""), 1))
             .concat([{ type: "shift", x: SHIFT_X, w: SHIFT_W, row: 2 }])
-            .concat(charRow("zxcvbnm".split(""), ROW3_X, PITCH, KEY_W, 2))
+            .concat(letterRow(rows[2].split(""), 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("123", "numbers"))
+            .concat(bottomRow("123", "numbers", multi))
     }
-    return finish(keys)
+    return finish(keys, lang)
 }
 
 function bandOf(y) {
@@ -120,7 +152,7 @@ function hitTest(keys, x, y) {
             best = k
         }
     }
-    // The bottom strip only has the emoji key on the left.
+    // The bottom strip only has the emoji (or globe) key on the left.
     if (best && best.row === 4 && bestDist > 0)
         return null
     return best
@@ -167,10 +199,18 @@ function emojiList() {
 
 // Emoji search. Every word of the query must start a word of the emoji's name or of
 // one of its keywords; name matches rank above keyword matches, and emoji keep their
-// page order otherwise. Returns up to max emoji.
-var searchIndex = null
+// page order otherwise. Returns up to max emoji. In another language both its words
+// and the English ones are searched ("herz" and "heart").
+var searchIndexes = {}     // language -> index
+var emojiNames = {}        // language -> NAMES, other than English (Keyboard.qml registers them)
 
-// Lower case, accents off (from ACCENTS: "piña" -> "pina"), apostrophes dropped ("i’m" -> "im").
+function registerEmojiNames(lang, names) {
+    emojiNames[lang] = names
+    delete searchIndexes[lang]
+}
+
+// Lower case, accents off (from ACCENTS: "piña" -> "pina"; œ, æ, ß as two letters),
+// apostrophes dropped ("i’m" -> "im").
 var plainOf = null
 function foldSearch(s) {
     if (!plainOf) {
@@ -179,6 +219,10 @@ function foldSearch(s) {
             for (var i = 0; i < ACCENTS[base].length; ++i)
                 plainOf[ACCENTS[base].charAt(i)] = base
         plainOf["ō"] = "o"
+        // Letters typed as two: "coeur" finds "cœur", "strasse" finds "straße".
+        plainOf["œ"] = "oe"
+        plainOf["æ"] = "ae"
+        plainOf["ß"] = "ss"
     }
     var out = ""
     s = s.toLowerCase()
@@ -195,22 +239,34 @@ function wordsOf(s) {
     return foldSearch(s).split(/[\s\-:,.!?\u201C\u201D"()]+/).filter(function (w) { return w !== "" })
 }
 
-function emojiSearchIndex() {
-    if (searchIndex)
-        return searchIndex
-    searchIndex = []
+function emojiSearchIndex(lang) {
+    if (!lang || !emojiNames[lang])
+        lang = "en"
+    if (searchIndexes[lang])
+        return searchIndexes[lang]
+    var index = [], local = lang !== "en" ? emojiNames[lang] : null
     var all = emojiList().all
     for (var i = 0; i < all.length; ++i) {
-        var names = N.NAMES[all[i]]
-        if (!names)
+        var lists = []
+        if (local && local[all[i]])
+            lists.push(local[all[i]].split("|"))
+        if (N.NAMES[all[i]])
+            lists.push(N.NAMES[all[i]].split("|"))
+        if (lists.length === 0)
             continue
-        var parts = names.split("|")
-        var kw = []
-        for (var j = 1; j < parts.length; ++j)
-            kw = kw.concat(wordsOf(parts[j]))
-        searchIndex.push({ e: all[i], name: foldSearch(parts[0]), nameWords: wordsOf(parts[0]), words: kw })
+        var names = [], nameWords = [], kw = []
+        for (var l = 0; l < lists.length; ++l) {
+            names.push(foldSearch(lists[l][0]))
+            nameWords = nameWords.concat(wordsOf(lists[l][0]))
+            for (var j = 1; j < lists[l].length; ++j)
+                kw = kw.concat(wordsOf(lists[l][j]))
+        }
+        // Word count of the first (own language) name, for the shorter-name tie-break.
+        index.push({ e: all[i], names: names, nameWords: nameWords, words: kw,
+                     size: wordsOf(lists[0][0]).length })
     }
-    return searchIndex
+    searchIndexes[lang] = index
+    return index
 }
 
 // 2 if a word of list is t, 1 if one starts with t, else 0.
@@ -225,12 +281,12 @@ function startsAny(list, t) {
     return best
 }
 
-function searchEmoji(query, max) {
+function searchEmoji(query, max, lang) {
     var q = foldSearch(query).replace(/^\s+|\s+$/g, "")
     var tokens = wordsOf(q)
     if (tokens.length === 0)
         return []
-    var idx = emojiSearchIndex(), found = []
+    var idx = emojiSearchIndex(lang), found = []
     for (var i = 0; i < idx.length; ++i) {
         var it = idx[i], score = 0
         for (var t = 0; t < tokens.length; ++t) {
@@ -244,10 +300,10 @@ function searchEmoji(query, max) {
         }
         if (score < 0)
             continue
-        if (it.name === q)
+        if (it.names.indexOf(q) >= 0)
             score += 20
         // Shorter names are the plainer emoji: "red heart" before "smiling face with heart-eyes".
-        score -= 0.1 * it.nameWords.length
+        score -= 0.1 * it.size
         found.push({ e: it.e, score: score, order: i })
     }
     found.sort(function (a, b) { return b.score - a.score || a.order - b.order })

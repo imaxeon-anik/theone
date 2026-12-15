@@ -1,10 +1,12 @@
 import QtQuick 2.6
+import QtQml 2.2
 import Nemo.Configuration 1.0
+import "Languages.js" as G
 
-// Where learned words live between restarts (dconf). Loaded by Keyboard.qml through
-// a Loader so the keyboard still runs where Nemo.Configuration is missing.
+// Settings and learned words, kept in dconf between restarts. Loaded by Keyboard.qml
+// through a Loader so the keyboard still runs where Nemo.Configuration is missing.
 Item {
-    property alias value: cfg.value
+    id: store
     property alias ambience: amb.value   // "off", "accent" or "full"
     property alias themeFont: tf.value   // Sailfish style: Sailfish's font (true) or Inter
     ConfigurationValue {
@@ -35,9 +37,39 @@ Item {
         key: "/apps/theone-keyboard/ambience"
         defaultValue: "off"
     }
+    property alias languages: langs.value  // the languages turned on: "en,de"
     ConfigurationValue {
-        id: cfg
-        key: "/apps/theone-keyboard/learned"
-        defaultValue: ""
+        id: langs
+        key: "/apps/theone-keyboard/languages"
+        defaultValue: "en"
+    }
+    property alias language: lang.value    // the one in use
+    ConfigurationValue {
+        id: lang
+        key: "/apps/theone-keyboard/language"
+        defaultValue: "en"
+    }
+
+    // Learned words, one dconf key per language: .../learned (English), .../learned-de, ...
+    signal learnedChanged(string code)
+    function learned(code) {
+        var i = G.ORDER.indexOf(code)
+        var o = i >= 0 ? learnedValues.objectAt(i) : null
+        return o ? String(o.value) : ""
+    }
+    function setLearned(code, v) {
+        var i = G.ORDER.indexOf(code)
+        var o = i >= 0 ? learnedValues.objectAt(i) : null
+        if (o)
+            o.value = v
+    }
+    Instantiator {
+        id: learnedValues
+        model: G.ORDER
+        delegate: ConfigurationValue {
+            key: modelData === "en" ? "/apps/theone-keyboard/learned" : "/apps/theone-keyboard/learned-" + modelData
+            defaultValue: ""
+            onValueChanged: store.learnedChanged(modelData)
+        }
     }
 }

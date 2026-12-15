@@ -5,14 +5,15 @@ import QtQuick 2.6
 Canvas {
     id: icon
 
-    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search
+    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe
     property color color: "#ffffff"
     property color cutout: "#1f1f1f"  // face details of the emoji icon
     property real scaleFactor: 1
 
     readonly property var boxes: ({
         "shift": [28, 25], "shiftOn": [28, 25], "capsLock": [28, 27],
-        "backspace": [29, 25], "return": [28, 25], "emoji": [39, 39], "search": [18, 18]
+        "backspace": [29, 25], "return": [28, 25], "emoji": [39, 39], "search": [18, 18],
+        "globe": [34, 34]
     })
     readonly property var box: boxes[name] || [24, 24]
 
@@ -105,6 +106,25 @@ Canvas {
             ctx.beginPath()
             ctx.moveTo(12.0, 12.0)
             ctx.lineTo(16.8, 16.8)
+            ctx.stroke()
+        } else if (name === "globe") {
+            // outline, meridian, equator and two parallels
+            ctx.lineWidth = 2.2
+            ctx.beginPath()
+            ctx.arc(17, 17, 15.6, 0, Math.PI * 2, false)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.ellipse(10.2, 1.4, 13.6, 31.2)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(17, 1.4)
+            ctx.lineTo(17, 32.6)
+            ctx.moveTo(1.4, 17)
+            ctx.lineTo(32.6, 17)
+            ctx.moveTo(4.0, 9.4)
+            ctx.lineTo(30.0, 9.4)
+            ctx.moveTo(4.0, 24.6)
+            ctx.lineTo(30.0, 24.6)
             ctx.stroke()
         } else if (name === "emoji") {
             ctx.beginPath()

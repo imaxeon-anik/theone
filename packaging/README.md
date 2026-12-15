@@ -13,7 +13,8 @@ The menu names below may differ a little on the site.
 1. Sign up at <https://openrepos.net> and log in.
 2. Add a new application.
 3. Fill in the form from the listing below. Upload `docs/icon.png` as the icon and the
-   four pictures in `docs/` (`classic.png`, `sailfish.png`, `typing.png`, `emoji.png`)
+   five pictures in `docs/` (`classic.png`, `sailfish.png`, `typing.png`, `emoji.png`,
+   `languages.png`)
    as screenshots.
 4. Save, then on the application's page upload
    `theone-keyboard-<version>-1.aarch64.rpm` from the GitHub releases page.
@@ -23,8 +24,8 @@ The menu names below may differ a little on the site.
 
 - **Title:** theOne keyboard
 - **Category:** Utilities (or System, if it is offered)
-- **Tags:** keyboard, maliit, input method, swipe, emoji
-- **Licence:** MIT (bundled: Inter font OFL 1.1, word list CC BY-SA 4.0, Noto Emoji Apache 2.0,
+- **Tags:** keyboard, maliit, input method, swipe, emoji, languages
+- **Licence:** MIT (bundled: Inter font OFL 1.1, word lists CC BY-SA 4.0, Noto Emoji Apache 2.0,
   CLDR emoji names Unicode License v3)
 - **Source / homepage:** https://github.com/imaxeon-anik/theone
 
@@ -36,7 +37,10 @@ The menu names below may differ a little on the site.
 > - Shift: tap for one capital, double-tap for caps lock; automatic capitals at sentence start
 > - Double space types a full stop
 > - Long-press a letter for accents; drag the space bar to move the cursor
-> - English suggestions and autocorrect that learn your words; backspace undoes a correction
+> - Suggestions and autocorrect that learn your words; backspace undoes a correction
+> - Eleven languages with their own keys and words: English, German, French, Spanish,
+>   Italian, Portuguese (Brazil), Dutch, Swedish, Danish, Norwegian and Finnish; a globe
+>   key switches between the ones you turn on
 > - Optional swipe typing: slide across the letters to write a word
 > - Number, symbol and colour emoji pages, with emoji search
 > - Two styles: theOne Classic, or a see-through Sailfish style that follows your ambience
@@ -45,7 +49,7 @@ The menu names below may differ a little on the site.
 > After installing, turn it on in Settings → System → theOne keyboard. Turning it off,
 > or uninstalling, gives you the Sailfish keyboard back.
 >
-> English only. No haptics, no voice input. Tested on a Sony Xperia 10 V with Sailfish OS 5.
+> No haptics, no voice input. Tested on a Sony Xperia 10 V with Sailfish OS 5.
 >
 > theOne is an independent project, not affiliated with or endorsed by Apple.
 
