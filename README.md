@@ -27,7 +27,8 @@ the emoji are Google's Noto Emoji.
 - Number (`123`), symbol (`#+=`) and emoji pages
 - Emoji search: tap **Search Emoji** on the emoji page and type a word ("pizza", "heart")
 - Eleven languages, each with its own keys, suggestions, autocorrect, learned words
-  and emoji search (see below); a globe key switches between the ones you turn on
+  and emoji search (see [Languages](#languages)); a globe key switches between the ones you
+  turn on. With one language, as in the pictures above, there is no globe key
 - Optional Sailfish style that follows your ambience, and a Wide key size (see below)
 - Settings page: **Settings → System → theOne keyboard**
 - Optional swipe typing: slide across the letters to write a word (off by default)
