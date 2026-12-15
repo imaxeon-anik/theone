@@ -1,10 +1,19 @@
 .pragma library
 .import "Words.js" as W
+.import "Languages.js" as G
+.import "Layouts.js" as L
 
-// Word suggestions and autocorrect for theOne (English).
-// Words.js holds ~47k words ordered by how common they are; the rank stands in for
+// Word suggestions and autocorrect for theOne.
+// A word list holds ~47k words ordered by how common they are; the rank stands in for
 // frequency (Zipf). On top of it sits what the user has taught the keyboard: words
 // that are not in the list, and which word tends to follow which.
+// One language is in use at a time (use()). English comes from Words.js; the other
+// languages' lists are handed over by Keyboard.qml (register()). Each language keeps
+// its own list, learned words and key positions.
+
+var lang = "en"
+var sources = {}                // language -> { WORDS, HIDDEN, SORTED, CASED, ELISIONS }
+var saved = {}                  // language -> its state while another one is in use
 
 var ready = false
 var words = []                  // ranked, lower case
@@ -14,9 +23,42 @@ var bareOf = []                 // rank -> word without apostrophes
 var foldMap = Object.create(null) // word without apostrophes or accents -> [rank, ...]
 var sorted = []                 // alphabetical, for prefix lookups
 
+var cased = Object.create(null)    // word -> how it is written ("haus" -> "Haus")
+var elisions = Object.create(null) // "l'", "qu'": joined to the next word (French, Italian)
+
 // Learned data: w = word counts, f = display forms ("iPhone"), b = bigrams {prev: {next: n}}.
 var user = { w: {}, f: {}, b: {} }
 var dirty = false
+
+function register(code, data) {
+    sources[code] = data
+}
+
+function hasData(code) {
+    return code === "en" || sources.hasOwnProperty(code)
+}
+
+// Switch language. Learned words belong to the language: save them (dump()) before
+// switching and load() the new language's afterwards.
+function use(code) {
+    if (code === lang || !G.valid(code))
+        return
+    saved[lang] = { ready: ready, words: words, rank: rank, hidden: hidden, bareOf: bareOf,
+                    foldMap: foldMap, sorted: sorted, cased: cased, elisions: elisions,
+                    user: user, dirty: dirty, KEYPOS: KEYPOS, NEAR: NEAR }
+    lang = code
+    var s = saved[code]
+    if (s) {
+        ready = s.ready; words = s.words; rank = s.rank; hidden = s.hidden; bareOf = s.bareOf
+        foldMap = s.foldMap; sorted = s.sorted; cased = s.cased; elisions = s.elisions
+        user = s.user; dirty = s.dirty; KEYPOS = s.KEYPOS; NEAR = s.NEAR
+    } else {
+        ready = false; words = []; rank = Object.create(null); hidden = Object.create(null)
+        bareOf = []; foldMap = Object.create(null); sorted = []; cased = Object.create(null)
+        elisions = Object.create(null); user = { w: {}, f: {}, b: {} }; dirty = false
+        KEYPOS = keyPositions(code); NEAR = nearMap(KEYPOS)
+    }
+}
 
 var PROPER = {
     "i": "I", "monday": "Monday", "tuesday": "Tuesday", "wednesday": "Wednesday",
@@ -39,7 +81,8 @@ function fold(w) {
 function init() {
     if (ready)
         return
-    words = W.WORDS.split(" ")
+    var src = lang === "en" ? W : (sources[lang] || W)
+    words = src.WORDS.split(" ")
     for (var i = 0; i < words.length; ++i) {
         var w = words[i]
         rank[w] = i
@@ -50,11 +93,19 @@ function init() {
         else
             foldMap[f] = [i]
     }
-    var h = W.HIDDEN.split(" ")
+    var h = src.HIDDEN.split(" ")
     for (var j = 0; j < h.length; ++j)
         if (h[j] !== "")
             hidden[h[j]] = true
-    sorted = W.SORTED.split(" ")
+    sorted = src.SORTED.split(" ")
+    var c = (src.CASED || "").split(" ")
+    for (var k = 0; k < c.length; ++k)
+        if (c[k] !== "")
+            cased[c[k].toLowerCase()] = c[k]
+    var e = (src.ELISIONS || "").split(" ")
+    for (var m = 0; m < e.length; ++m)
+        if (e[m] !== "")
+            elisions[e[m]] = true
     ready = true
 }
 
@@ -96,9 +147,21 @@ function userCount(lw) {
     return user.w.hasOwnProperty(lw) ? user.w[lw] : 0
 }
 
+// "l'homme" -> { pre: "l'", rest: "homme" } when "l'" is an elision; else null.
+function splitElision(lw) {
+    var i = lw.indexOf("'")
+    if (i < 0 || i === lw.length - 1)
+        return null
+    var pre = lw.slice(0, i + 1)
+    return elisions[pre] ? { pre: pre, rest: lw.slice(i + 1) } : null
+}
+
 // strong: the user insisted on this exact word (tapped it, or undid a correction).
 function learn(word, prev, strong) {
     init()
+    var el = splitElision(word.toLowerCase())
+    if (el)
+        word = word.slice(el.pre.length)      // "l'homme": the word is "homme"
     var lw = word.toLowerCase()
     if (lw === "" || /[0-9]/.test(lw))
         return
@@ -108,6 +171,8 @@ function learn(word, prev, strong) {
     user.w[lw] = c
     if (/[A-Z]/.test(word.slice(1)) || (strong && word !== lw && !(lw in rank)))
         user.f[lw] = word
+    else if (strong && word === lw && cased[lw])
+        user.f[lw] = lw                       // kept "haus" in lower case on purpose
     if (prev) {
         var lp = prev.toLowerCase()
         if (!user.b.hasOwnProperty(lp))
@@ -119,6 +184,11 @@ function learn(word, prev, strong) {
 
 function isKnown(lw) {
     init()
+    if (elisions[lw])
+        return true
+    var el = splitElision(lw)
+    if (el)
+        lw = el.rest
     return (lw in rank) || (lw in hidden) || userCount(lw) >= 2
 }
 
@@ -132,14 +202,17 @@ function logFreq(lw) {
     return s
 }
 
-// Keyboard geometry for "fat finger" costs.
-var KEYPOS = (function () {
-    var rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"], off = [0, 0.5, 1.5], p = {}
-    for (var r = 0; r < rows.length; ++r)
-        for (var i = 0; i < rows[r].length; ++i)
-            p[rows[r][i]] = { x: i + off[r], y: r }
+// Keyboard geometry for "fat finger" costs: key centres in key widths (rows 1 apart).
+function keyPositions(code) {
+    var keys = L.keysFor("letters", code, false), p = {}
+    for (var i = 0; i < keys.length; ++i) {
+        var k = keys[i]
+        if (k.type === "char" && k.ch !== "'")
+            p[k.ch] = { x: (k.x + k.w / 2 - L.MARGIN - L.KEY_W / 2) / L.PITCH, y: k.row }
+    }
     return p
-})()
+}
+var KEYPOS = keyPositions("en")
 
 var BASE = (function () {
     var acc = { a: "àáâäæãåā", c: "çćč", e: "èéêëēėę", i: "îïíīįì", l: "ł", n: "ñń",
@@ -205,16 +278,19 @@ function maxCost(n) {
 }
 
 var ALPHABET = "abcdefghijklmnopqrstuvwxyz"
-var NEAR = (function () {
+function nearMap(pos) {
     var m = {}
-    for (var a in KEYPOS) {
+    for (var a in pos) {
         m[a] = ""
-        for (var b in KEYPOS)
-            if (a !== b && near(a, b))
+        for (var b in pos) {
+            var dx = pos[a].x - pos[b].x, dy = pos[a].y - pos[b].y
+            if (a !== b && dx * dx + dy * dy <= 1.6)
                 m[a] += b
+        }
     }
     return m
-})()
+}
+var NEAR = nearMap(KEYPOS)
 
 // Spellings one edit away from w. full: every letter for substitutions and inserts;
 // otherwise only the likely ones (neighbouring keys, doubled letters).
@@ -332,9 +408,16 @@ function completions(lw, count) {
 // --- casing ----------------------------------------------------------------------------
 
 function display(lw, typed) {
+    var el = splitElision(lw)
+    if (el) {
+        var pre = typed ? typed.slice(0, el.pre.length) : el.pre
+        return pre + display(el.rest, typed ? typed.slice(el.pre.length) : typed)
+    }
+    var en = lang === "en"
     var w = user.f.hasOwnProperty(lw) ? user.f[lw]
-          : PROPER.hasOwnProperty(lw) ? PROPER[lw]
-          : lw.indexOf("i'") === 0 ? "I" + lw.slice(1)
+          : cased[lw] ? cased[lw]
+          : (en && PROPER.hasOwnProperty(lw)) ? PROPER[lw]
+          : (en && lw.indexOf("i'") === 0) ? "I" + lw.slice(1)
           : lw
     if (typed && typed.length > 1 && typed === typed.toUpperCase() && typed !== typed.toLowerCase())
         return w.toUpperCase()
@@ -352,8 +435,16 @@ function suggest(typed) {
     init()
     var lw = typed.toLowerCase()
     var res = { auto: "", items: [] }
-    if (lw === "" || /[0-9]/.test(lw))
+    if (lw === "" || /[0-9]/.test(lw) || elisions[lw])
         return res
+    // "l'hom": suggest for "hom" and keep "l'" in front.
+    var el = splitElision(lw)
+    if (el) {
+        var pre = typed.slice(0, el.pre.length)
+        var r = suggest(typed.slice(el.pre.length))
+        return { auto: r.auto !== "" ? pre + r.auto : "",
+                 items: r.items.map(function (it) { return pre + it }) }
+    }
     var known = isKnown(lw)
     var mixedCase = /[A-Z]/.test(typed.slice(1)) && typed !== typed.toUpperCase()
     var corr = []
@@ -383,6 +474,14 @@ function suggest(typed) {
     var pool = []
     for (var i = 0; i < corr.length; ++i)
         pool.push({ w: corr[i].w, score: corr[i].score })
+    // A real word with a more common accented twin ("mas" / "más", "saga" / "säga"):
+    // offer the twin first, but leave the word as typed.
+    if (known && rank[lw] !== undefined) {
+        var twins = foldMap[fold(lw)] || []
+        for (var t = 0; t < twins.length; ++t)
+            if (twins[t] < rank[lw] && words[twins[t]] !== lw && !(words[twins[t]] in hidden))
+                pool.push({ w: words[twins[t]], score: logFreq(words[twins[t]]) + 1 })
+    }
     for (var j = 0; j < comp.length; ++j)
         pool.push({ w: comp[j], score: logFreq(comp[j]) - (leads ? -100 : 1.5) })
     pool.sort(function (x, y) { return y.score - x.score })
@@ -422,7 +521,7 @@ function next(prev, sentenceStart) {
         for (var i = 0; i < list.length && out.length < 3; ++i)
             add(list[i])
     }
-    var defaults = sentenceStart ? ["i", "the", "i'm"] : ["the", "to", "and"]
+    var defaults = sentenceStart ? G.get(lang).start : G.get(lang).mid
     for (var j = 0; j < defaults.length && out.length < 3; ++j)
         add(defaults[j])
     return out

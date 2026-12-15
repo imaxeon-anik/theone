@@ -2,3 +2,5 @@ RPMS/
 preview/out/
 .DS_Store
 preview/local/
+data/.categories-*.json
+__pycache__/

@@ -2,6 +2,7 @@ import QtQuick 2.6
 import "Layouts.js" as L
 import "Predict.js" as P
 import "Swipe.js" as S
+import "Languages.js" as G
 
 // theOne keyboard surface. Knows nothing about Maliit: it emits signals and the
 // plugin entry file (theone.qml) forwards them to the input method server.
@@ -82,7 +83,7 @@ Rectangle {
     // suggestion bar shows the search field and the matching emoji.
     property bool emojiSearch: false
     property string searchText: ""
-    readonly property var searchResults: emojiSearch ? L.searchEmoji(searchText, 60) : []
+    readonly property var searchResults: emojiSearch ? L.searchEmoji(searchText, 60, language) : []
     onPageChanged: if (page === "emoji") emojiSearch = false
     property int shiftState: 0             // 0 off, 1 next letter, 2 caps lock
     property bool autoShifted: false
@@ -91,7 +92,18 @@ Rectangle {
     property bool actionHighlighted: false
     property bool actionEnabled: true
 
-    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page)
+    // Languages (Settings -> theOne keyboard -> Languages): the ones turned on, in the
+    // user's order, and the one in use. With two or more the globe key switches.
+    property var previewLanguages: null   // desktop preview: ["en", "de"]
+    readonly property var languages: previewLanguages ? previewLanguages
+                                   : store.item ? G.parseList(store.item.languages) : ["en"]
+    readonly property bool multiLang: languages.length > 1
+    property string language: "en"
+    onLanguagesChanged: if (languages.indexOf(language) < 0) setLanguage(languages[0])
+    property var langMenuKey: null        // the globe key while its language list is open
+    property int langMenuIndex: 0
+
+    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang)
     property var pressedIndexes: []
     property var popupKey: null
     property var accentKey: null
@@ -275,8 +287,8 @@ Rectangle {
         }
     }
 
-    // What theOne last wrote to dconf, to tell its own saves from outside changes
-    // (Settings -> theOne keyboard -> Forget learned words).
+    // What theOne last wrote to dconf for the language in use, to tell its own saves from
+    // outside changes (Settings -> theOne keyboard -> Forget learned words).
     property string savedLearned: ""
 
     // Diagnostics, off unless `theone-keyboard debug on`. Shows up in the journal.
@@ -289,8 +301,53 @@ Rectangle {
     function flush() {
         if (store.item && P.dirty) {
             savedLearned = P.dump()
-            store.item.value = savedLearned
+            store.item.setLearned(language, savedLearned)
         }
+    }
+
+    function loadLearned() {
+        savedLearned = store.item ? store.item.learned(language) : ""
+        P.load(savedLearned)
+    }
+
+    // Other languages' word lists and emoji names are loaded on first use (lang/<code>.qml).
+    function loadLanguage(code) {
+        if (P.hasData(code))
+            return true
+        var c = Qt.createComponent("lang/" + code + ".qml")
+        if (c.status !== Component.Ready) {
+            console.warn("theOne: no data for language " + code + ": " + c.errorString())
+            return false
+        }
+        var o = c.createObject(kb)
+        P.register(code, o.words())
+        L.registerEmojiNames(code, o.emoji())
+        o.destroy()
+        return true
+    }
+
+    // Switch to another language: its keys, words and learned words. force: load the
+    // learned words even if the language is already the one in use (start-up).
+    function setLanguage(code, force) {
+        if (!G.valid(code) || (code === language && !force) || !loadLanguage(code))
+            return
+        flush()
+        endAllTouches()
+        resetWord()
+        P.use(code)
+        language = code
+        loadLearned()
+        if (store.item && String(store.item.language) !== code)
+            store.item.language = code
+        log("language " + code)
+        barTimer.restart()
+        if (swipeEnabled)
+            indexTimer.restart()
+    }
+
+    function nextLanguage() {
+        var i = languages.indexOf(language)
+        setLanguage(languages[(i + 1) % languages.length])
     }
 
     // Called by the plugin when the editor's text/cursor changes.
@@ -490,11 +547,13 @@ Rectangle {
                     : k.type === "mode" ? k.label
                     : (k.type === "return" && kb.emojiSearch) ? "Done"
                     : (k.type === "return" && kb.actionLabel !== "") ? kb.actionLabel
+                    : (k.type === "space" && kb.multiLang) ? G.get(kb.language).name
                     : ""
                 color: parent.lit ? kb.accentTextColor : kb.textColor
-                opacity: (k.type === "return" && !kb.actionEnabled && !kb.emojiSearch) ? 0.4 : 1
+                opacity: (k.type === "return" && !kb.actionEnabled && !kb.emojiSearch) ? 0.4
+                       : k.type === "space" ? 0.6 : 1
                 font.family: kb.fontFamily
-                font.pixelSize: (k.type === "char" ? 30 : 26) * kb.unit
+                font.pixelSize: (k.type === "char" ? 30 : k.type === "space" ? 22 : 26) * kb.unit
             }
 
             Icon {
@@ -511,13 +570,23 @@ Rectangle {
                     : ""
             }
 
+            // The emoji or globe key in the strip below the keys.
             Icon {
-                visible: k.type === "emoji"
+                visible: k.bare === true && !kb.trackpad
                 x: (L.STRIP_ICON.cx - k.x) * kb.sx - width / 2
                 y: (L.STRIP_ICON.cy - k.y) * kb.sy - height / 2
                 scaleFactor: kb.unit
                 color: kb.textColor
                 cutout: kb.solidColor
+                name: k.type === "globe" ? "globe" : k.type === "emoji" ? "emoji" : ""
+            }
+            // The emoji key next to 123 (two or more languages).
+            Icon {
+                visible: k.type === "emoji" && !k.bare && !kb.trackpad
+                anchors.centerIn: parent
+                scaleFactor: kb.unit * 0.7
+                color: kb.textColor
+                cutout: parent.down ? kb.keyPressedColor : kb.silica ? kb.solidColor : kb.keyColor
                 name: "emoji"
             }
         }
@@ -589,6 +658,13 @@ Rectangle {
             accentIndex = Math.max(0, Math.min(accentKey.accents.length - 1, i))
             return
         }
+        if (t.mode === "langmenu") {
+            // Slide up the list; below it the highlight stays where it is.
+            if (py < langMenu.y + langMenu.height)
+                langMenuIndex = Math.max(0, Math.min(languages.length - 1,
+                                                     Math.floor((py - langMenu.y - langMenu.pad) / langMenu.rowH)))
+            return
+        }
         if (t.path) {
             t.path.push({ x: px / sx, y: py / sy })
             if (t.mode === "swipe") {
@@ -647,6 +723,10 @@ Rectangle {
             if (!cancelled)
                 typeText(accentKey.accents[accentIndex])
             accentKey = null
+        } else if (t.mode === "langmenu") {
+            langMenuKey = null
+            if (!cancelled)
+                setLanguage(languages[langMenuIndex])
         } else if (t.mode === "trackpad") {
             trackpad = false
         } else if (!t.done && t.key && !cancelled) {
@@ -673,6 +753,8 @@ Rectangle {
                 if (emojiSearch)
                     endEmojiSearch("emoji")
                 page = "emoji"
+            } else if (k.type === "globe") {
+                nextLanguage()
             }
         }
         if (popupKey && t.key === popupKey)
@@ -707,8 +789,28 @@ Rectangle {
         repeatTimer.stop()
         popupKey = null
         accentKey = null
+        langMenuKey = null
         barPressed = -1
         setPressed([])
+    }
+
+    // A finger has rested on its key: accents, the trackpad, or the language list.
+    function holdKey(id) {
+        var t = touches[id]
+        if (!t || t.done || !t.key)
+            return
+        if (t.key.type === "char" && t.key.accents !== "") {
+            t.mode = "accent"
+            accentIndex = 0
+            accentKey = t.key
+            showPopupFor(null)
+        } else if (t.key.type === "space") {
+            enterTrackpad(id)
+        } else if (t.key.type === "globe") {
+            t.mode = "langmenu"
+            langMenuIndex = Math.max(0, languages.indexOf(language))
+            langMenuKey = t.key
+        }
     }
 
     function enterTrackpad(id) {
@@ -724,19 +826,7 @@ Rectangle {
         id: holdTimer
         property var pointId: -1
         interval: 420
-        onTriggered: {
-            var t = kb.touches[pointId]
-            if (!t || t.done || !t.key)
-                return
-            if (t.key.type === "char" && t.key.accents !== "") {
-                t.mode = "accent"
-                kb.accentIndex = 0
-                kb.accentKey = t.key
-                kb.showPopupFor(null)
-            } else if (t.key.type === "space") {
-                kb.enterTrackpad(pointId)
-            }
-        }
+        onTriggered: kb.holdKey(pointId)
     }
 
     Timer {
@@ -774,16 +864,18 @@ Rectangle {
         id: store
         source: "Store.qml"
         onLoaded: {
-            kb.savedLearned = String(item.value)
-            P.load(item.value)
+            var want = String(item.language)
+            kb.setLanguage(kb.languages.indexOf(want) >= 0 ? want : kb.languages[0], true)
             barTimer.restart()
         }
     }
 
     Connections {
         target: store.item
-        onValueChanged: {
-            var v = String(store.item.value)
+        onLearnedChanged: {
+            if (code !== kb.language)
+                return
+            var v = store.item.learned(code)
             if (v !== kb.savedLearned) {
                 kb.savedLearned = v
                 P.load(v)
@@ -1071,6 +1163,42 @@ Rectangle {
                         font.family: kb.fontFamily
                         font.pixelSize: 32 * kb.unit
                     }
+                }
+            }
+        }
+    }
+
+    // The globe key's language list (long press): slide up to a language and let go.
+    Rectangle {
+        id: langMenu
+        readonly property real pad: 6 * kb.unit
+        readonly property real rowH: Math.min(50, (L.BAND[4][0] - 12) / Math.max(1, kb.languages.length)) * kb.sy
+        visible: kb.langMenuKey !== null
+        x: 9 * kb.sx
+        width: 230 * kb.sx
+        height: kb.languages.length * rowH + 2 * pad
+        y: L.BAND[4][0] * kb.sy - height
+        radius: 10 * kb.unit
+        color: kb.popupColor
+        border.color: kb.popupBorderColor
+        border.width: 1
+
+        Repeater {
+            model: kb.languages
+            delegate: Rectangle {
+                x: langMenu.pad
+                y: langMenu.pad + index * langMenu.rowH
+                width: langMenu.width - 2 * langMenu.pad
+                height: langMenu.rowH
+                radius: 8 * kb.unit
+                color: index === kb.langMenuIndex ? kb.accentColor : "transparent"
+                Text {
+                    x: 14 * kb.unit
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: G.get(modelData).name
+                    color: index === kb.langMenuIndex ? kb.accentTextColor : kb.textColor
+                    font.family: kb.fontFamily
+                    font.pixelSize: 24 * kb.unit
                 }
             }
         }

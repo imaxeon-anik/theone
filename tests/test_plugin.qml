@@ -277,6 +277,54 @@ Item {
             kb.reset()
             check("reset ends the search", !kb.emojiSearch && kb.searchText === "", kb.emojiSearch)
         },
+        // Languages: the globe key, German keys and words, the long-press list.
+        function () {
+            clearText()
+            check("one language: the emoji key sits below the keys, no globe",
+                  keyFor(function (k) { return k.type === "emoji" && k.row === 4 }) !== null
+                    && keyFor(function (k) { return k.type === "globe" }) === null, "")
+            kb.storeLoader.item.languages = "en,de"
+            check("two languages: a globe key below the keys, the emoji key next to 123",
+                  keyFor(function (k) { return k.type === "globe" && k.row === 4 }) !== null
+                    && keyFor(function (k) { return k.type === "emoji" && k.row === 3 }) !== null, "")
+            tapType("globe")
+            check("the globe key switches to German (QWERTZ, ü)",
+                  kb.language === "de" && keyFor(function (k) { return k.ch === "ü" }) !== null
+                    && keyFor(function (k) { return k.ch === "z" }).row === 0,
+                  kb.language)
+            check("the language in use is remembered", String(kb.storeLoader.item.language) === "de",
+                  kb.storeLoader.item.language)
+        },
+        function () {
+            clearText()
+            "madchen".split("").forEach(tapChar)
+            tapType("space")
+            check("German autocorrect: Madchen -> Mädchen", text() === "Mädchen ", JSON.stringify(text()))
+            kb.flush()
+            check("German words are learned into their own store",
+                  kb.storeLoader.item.learned("de").indexOf("mädchen") >= 0
+                    && kb.storeLoader.item.learned("en").indexOf("mädchen") < 0,
+                  kb.storeLoader.item.learned("de"))
+            kb.startTouch(5, 60 * kb.sx, 437 * kb.sy)      // hold the globe key
+            kb.holdKey(5)        // what the hold timer does (it can lose the race with this test's timer)
+        },
+        function () {
+            check("holding the globe key lists the languages", kb.langMenuKey !== null && kb.langMenuIndex === 1,
+                  kb.langMenuIndex)
+            // Slide up to the first row (English) and let go.
+            var rowH = 50 * kb.sy, pad = 6 * kb.unit, h = 2 * rowH + 2 * pad
+            var y = 392 * kb.sy - h + pad + rowH / 2
+            kb.moveTouch(5, 60 * kb.sx, y)
+            kb.endTouch(5, 60 * kb.sx, y, false)
+            check("picking English from the list", kb.language === "en" && kb.langMenuKey === null
+                    && keyFor(function (k) { return k.ch === "y" }).row === 0, kb.language)
+            clearText()
+            "yuo".split("").forEach(tapChar)
+            tapType("space")
+            check("English words again after German", text() === "You ", JSON.stringify(text()))
+            kb.storeLoader.item.languages = "en"
+            check("back to one language: no globe key", keyFor(function (k) { return k.type === "globe" }) === null, "")
+        },
         function () {
             MInputMethodQuick.appOrientation = 90
         },
