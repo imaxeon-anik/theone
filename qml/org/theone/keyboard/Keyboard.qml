@@ -127,7 +127,48 @@ Rectangle {
     property double lastEditTime: 0
     property var bar: []              // [{ text, quoted, auto }]
     property int barPressed: -1
-    readonly property bool barVisible: predictions && page !== "emoji" && !emojiSearch
+    // The bar also shows where suggestions are off, when there is something to paste.
+    readonly property bool barVisible: (predictions || clipboardText !== "" || hasSelection)
+                                       && page !== "emoji" && !emojiSearch
+    // Paste chip: the clipboard's text, offered in the bar's left slot while no word is being
+    // typed. On Sailfish the keyboard is where you paste. Hold it to clear the clipboard.
+    property var previewClipboard: null   // desktop preview: the clipboard's text
+    readonly property string clipboardText: previewClipboard !== null ? String(previewClipboard)
+                                          : clipboard.item ? clipboard.item.text : ""
+    readonly property bool pasteChip: clipboardText !== "" && page !== "emoji" && !emojiSearch
+                                      && word === "" && !brokenWord && !swiping && !hasSelection
+    // Edit bar: while the app has text selected, the bar is Cut | Copy | Paste, as in iOS's
+    // edit menu. The plugin reports the selected text (empty when there is none).
+    property string selectedText: ""
+    readonly property bool hasSelection: selectedText !== ""
+    // Typing replaces a selection, so no word is in progress: otherwise the letters typed
+    // would be added to the selected word and autocorrect could delete text in front.
+    onHasSelectionChanged: if (hasSelection) resetWord()
+    // Copy changes nothing on screen, so its button reads "Copied ✓" for a moment.
+    property bool copiedFlash: false
+    onSelectedTextChanged: copiedFlash = false
+
+    // Our own typing, deleting or pasting replaces the selection. Forget it now rather than
+    // when the app reports back, so fast typing is not still treated as over a selection.
+    // Returns whether there was one.
+    function dropSelection() {
+        if (!hasSelection)
+            return false
+        selectedText = ""
+        resetWord()
+        return true
+    }
+    // Paste in the edit bar. Off: Sailfish copies what is selected, so Paste would only put
+    // the selection back. Turn on where selecting does not copy.
+    property bool editPaste: false
+    readonly property bool editBar: hasSelection && page !== "emoji" && !emojiSearch
+    property bool clearArmed: false       // the chip was held: letting go clears the clipboard
+    // The chip's one-line preview. None in password fields: a copied password would show.
+    // Only the start is cleaned up, so a huge clipboard costs nothing.
+    property bool hiddenText: false
+    readonly property string clipPreview: hiddenText ? ""
+                                        : clipboardText.slice(0, 200).replace(/\s+/g, " ").trim()
+    readonly property color clearColor: silica ? ambienceColor : "#ff9f0a"
     // Swiping needs the word list, so not in password, URL, e-mail or number fields.
     readonly property bool canSwipe: swipeEnabled && predictions && page === "letters" && !emojiSearch
     property var swiped: null         // { text, items } the word a swipe just wrote, until it is finished
@@ -181,6 +222,10 @@ Rectangle {
             syncTimer.restart()
             return
         }
+        if (hasSelection) {
+            resetWord()
+            return
+        }
         var run = /\S*$/.exec(before)[0]
         var tok = /[A-Za-z\u00C0-\u024F']*$/.exec(run)[0].replace(/^'+/, "")
         var glued = tok.length < run.length
@@ -226,6 +271,86 @@ Rectangle {
         bar = items
         if (debug)
             log("bar " + JSON.stringify(items.map(function (it) { return it.text })))
+    }
+
+    // What the bar shows in a slot (0-2): the paste chip, then the suggestions.
+    function slotItem(slot) {
+        if (editBar) {
+            var e = editItems()
+            return slot < e.length ? e[slot] : null
+        }
+        if (pasteChip && slot === 0)
+            return { paste: true, auto: false }
+        var i = slot - (pasteChip ? 1 : 0)
+        return bar.length > i ? bar[i] : null
+    }
+
+    // No Cut or Copy out of a password field.
+    function editItems() {
+        var e = []
+        if (!hiddenText) {
+            e.push({ text: "Cut", edit: "cut", quoted: false, auto: false })
+            e.push({ text: copiedFlash ? "Copied \u2713" : "Copy", edit: "copy", quoted: false, auto: false })
+        }
+        if (editPaste && clipboardText !== "")
+            e.push({ text: "Paste", edit: "paste", quoted: false, auto: false })
+        return e
+    }
+
+    // Copy writes the selection to the clipboard ourselves (Ctrl+C does not copy in
+    // Sailfish apps); Cut then deletes it with Backspace; Paste replaces it.
+    function editAction(what) {
+        if (what === "paste") {
+            pasteClipboard()
+            return
+        }
+        var sel = selectedText
+        if (sel === "" || hiddenText)
+            return
+        setClipboard(sel)
+        if (what === "copy") {
+            copiedFlash = true
+            copiedTimer.restart()
+        }
+        if (what === "cut") {
+            lastEditTime = Date.now()
+            syncTimer.restart()
+            dropSelection()
+            backspace()
+            lastSpaceTime = 0
+        }
+    }
+
+    function setClipboard(text) {
+        if (previewClipboard !== null)
+            previewClipboard = text
+        else if (clipboard.item)
+            clipboard.item.set(text)
+    }
+
+    function pasteClipboard() {
+        var text = clipboardText
+        if (text === "")
+            return
+        lastEditTime = Date.now()
+        syncTimer.restart()
+        dropSelection()
+        commit(text, 0, 0)
+        resetWord()
+        prevWord = ""
+        recent = text.slice(-4)
+        lastSpaceTime = 0
+        if (shiftState === 1) {
+            shiftState = 0
+            autoShifted = false
+        }
+    }
+
+    function clearClipboard() {
+        if (previewClipboard !== null)
+            previewClipboard = ""
+        else if (clipboard.item)
+            clipboard.item.clear()
     }
 
     // Finish the current word with sep (" ", ".", "" for return), applying autocorrect.
@@ -368,6 +493,7 @@ Rectangle {
     function swipeWord(points) {
         lastEditTime = Date.now()
         syncTimer.restart()
+        var overSelection = dropSelection()
         if (word !== "" && !brokenWord)
             endWord(" ")              // the word before it (typed or swiped) is finished
         var res = S.decode(points, prevWord, 4)
@@ -377,7 +503,7 @@ Rectangle {
         // Upper case with caps lock, a capital after shift or at a sentence start.
         var cap = shiftState === 2 ? "AA" : shiftState === 1 ? "A" : ""
         var items = res.map(function (r) { return P.display(r.w, cap) })
-        var lead = /[0-9A-Za-z\u00C0-\u024F.,!?;:)]$/.test(recent) ? " " : ""
+        var lead = !overSelection && /[0-9A-Za-z\u00C0-\u024F.,!?;:)]$/.test(recent) ? " " : ""
         commit(lead + items[0], 0, 0)
         lastCorrection = null
         rejected = ""
@@ -418,6 +544,7 @@ Rectangle {
             searchText = (searchText + t.toLowerCase()).slice(0, 40)
             return
         }
+        dropSelection()
         lastEditTime = Date.now()
         syncTimer.restart()
         lastCorrection = null
@@ -454,6 +581,17 @@ Rectangle {
                 searchText += " "
             return
         }
+        if (dropSelection()) {
+            // The space replaces the selection: no double-space full stop or autocorrect.
+            lastEditTime = Date.now()
+            syncTimer.restart()
+            commit(" ", 0, 0)
+            recent = " "
+            lastSpaceTime = 0
+            if (page !== "letters" && page !== "emoji")
+                page = "letters"
+            return
+        }
         var now = Date.now()
         if (word === "" && /[^\s.!?]\s$/.test(recent) && now - lastSpaceTime < 700) {
             lastEditTime = now
@@ -488,6 +626,10 @@ Rectangle {
         }
         lastEditTime = Date.now()
         syncTimer.restart()
+        if (dropSelection()) {
+            backspace()           // deletes the selection
+            return
+        }
         if (swiped && word === swiped.text) {
             // Right after a swipe, backspace takes the whole word away.
             var n = word.length
@@ -624,8 +766,16 @@ Rectangle {
             }
         }
         if (barVisible && py < barHeight) {
-            touches[id] = { key: null, bar: Math.floor(px / (width / 3)), startX: px, lastX: px, done: false, mode: "" }
-            barPressed = bar[touches[id].bar] ? touches[id].bar : -1
+            var slot = Math.floor(px / (width / 3))
+            var paste = pasteChip && slot === 0
+            var slotIt = slotItem(slot)
+            touches[id] = { key: null, bar: slot, paste: paste, offset: pasteChip ? 1 : 0,
+                            edit: slotIt && slotIt.edit ? slotIt.edit : "",
+                            startX: px, lastX: px, done: false, mode: "" }
+            barPressed = slotItem(slot) ? slot : -1
+            clearArmed = false
+            if (paste)
+                pasteHold.restart()
             return
         }
         touches[id] = { key: k, startX: px, startY: py, lastX: px, done: false, mode: "",
@@ -652,6 +802,12 @@ Rectangle {
         var t = touches[id]
         if (!t || t.done)
             return
+        if (t.bar !== undefined) {
+            // Sliding off a slot cancels it, as on a key.
+            var on = py < barHeight && Math.floor(px / (width / 3)) === t.bar
+            barPressed = on && slotItem(t.bar) ? t.bar : -1
+            return
+        }
         if (t.mode === "accent") {
             var cellW = accentPopup.cellW
             var i = Math.floor((px - accentPopup.x) / cellW)
@@ -713,8 +869,21 @@ Rectangle {
         }
         if (t.bar !== undefined) {
             barPressed = -1
-            if (!cancelled && py < barHeight && Math.floor(px / (width / 3)) === t.bar)
-                pickSuggestion(t.bar)
+            pasteHold.stop()
+            var armed = clearArmed
+            clearArmed = false
+            if (cancelled || py >= barHeight || Math.floor(px / (width / 3)) !== t.bar)
+                return
+            if (t.paste) {
+                if (armed)
+                    clearClipboard()
+                else
+                    pasteClipboard()
+            } else if (t.edit !== "") {
+                editAction(t.edit)
+            } else {
+                pickSuggestion(t.bar - t.offset)
+            }
             return
         }
         if (t.key && t.key.type === "backspace")
@@ -787,6 +956,8 @@ Rectangle {
         touches = ({})
         holdTimer.stop()
         repeatTimer.stop()
+        pasteHold.stop()
+        clearArmed = false
         popupKey = null
         accentKey = null
         langMenuKey = null
@@ -820,6 +991,18 @@ Rectangle {
         t.mode = "trackpad"
         trackpad = true
         refreshPressed()
+    }
+
+    Timer {
+        id: copiedTimer
+        interval: 1200
+        onTriggered: kb.copiedFlash = false
+    }
+
+    Timer {
+        id: pasteHold
+        interval: 500
+        onTriggered: kb.clearArmed = true
     }
 
     Timer {
@@ -859,6 +1042,12 @@ Rectangle {
     }
     readonly property string themeStatus: sailfish.status === Loader.Ready ? "loaded"
                                         : sailfish.status === Loader.Error ? "failed" : "loading"
+
+    // The system clipboard (missing on the desktop preview).
+    Loader {
+        id: clipboard
+        source: "ClipboardSource.qml"
+    }
 
     Loader {
         id: store
@@ -908,8 +1097,9 @@ Rectangle {
         Repeater {
             model: 3
             delegate: Item {
-                readonly property var item: kb.bar.length > index ? kb.bar[index] : null
-                readonly property bool lit: item !== null && (kb.barPressed === index || item.auto)
+                readonly property var item: kb.slotItem(index)
+                readonly property bool chip: item !== null && item.paste === true
+                readonly property bool lit: item !== null && !chip && (kb.barPressed === index || item.auto)
                 x: index * barView.slotW
                 width: barView.slotW
                 height: barView.height
@@ -929,10 +1119,60 @@ Rectangle {
                     width: parent.width - 24 * kb.unit
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideMiddle
-                    text: parent.item ? (parent.item.quoted ? "\u201C" + parent.item.text + "\u201D" : parent.item.text) : ""
+                    visible: !parent.chip
+                    text: parent.item && !parent.chip ? (parent.item.quoted ? "\u201C" + parent.item.text + "\u201D" : parent.item.text) : ""
                     color: parent.lit && kb.barPressed !== index && kb.silica ? kb.barHighlightTextColor : kb.textColor
                     font.family: kb.fontFamily
                     font.pixelSize: 24 * kb.unit
+                }
+
+                // Paste chip: "Paste" over a one-line preview; held, "Clear clipboard".
+                Rectangle {
+                    id: chipBox
+                    readonly property bool armed: kb.clearArmed && kb.barPressed === index
+                    readonly property color ink: armed ? kb.clearColor : kb.textColor
+                    visible: parent.chip
+                    anchors.centerIn: parent
+                    anchors.verticalCenterOffset: 1 * kb.sy
+                    width: parent.width - 10 * kb.unit
+                    height: 48 * kb.sy
+                    radius: 9 * kb.unit
+                    color: armed ? kb.mix(kb.solidColor, kb.clearColor, 0.22)
+                         : kb.barPressed === index ? kb.keyPressedColor : kb.keyColor
+
+                    Icon {
+                        id: clipIcon
+                        name: "clipboard"
+                        scaleFactor: 0.85 * kb.unit
+                        color: chipBox.ink
+                        x: 12 * kb.unit
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Column {
+                        anchors.left: clipIcon.right
+                        anchors.leftMargin: 8 * kb.unit
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10 * kb.unit
+                        anchors.verticalCenter: parent.verticalCenter
+                        Text {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: chipBox.armed ? "Clear clipboard" : "Paste"
+                            color: chipBox.ink
+                            font.family: kb.fontFamily
+                            font.pixelSize: 19 * kb.unit
+                        }
+                        Text {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            visible: text !== ""
+                            text: chipBox.armed ? "Release to clear" : kb.clipPreview
+                            color: kb.alpha(kb.textColor, 0.72)
+                            font.family: kb.fontFamily
+                            font.pixelSize: 13 * kb.unit
+                        }
+                    }
                 }
             }
         }
@@ -940,8 +1180,8 @@ Rectangle {
         Repeater {
             model: 2
             delegate: Rectangle {
-                readonly property var leftItem: kb.bar.length > index ? kb.bar[index] : null
-                readonly property var rightItem: kb.bar.length > index + 1 ? kb.bar[index + 1] : null
+                readonly property var leftItem: kb.slotItem(index)
+                readonly property var rightItem: kb.slotItem(index + 1)
                 x: (index + 1) * barView.slotW - width / 2
                 y: 19 * kb.sy
                 width: Math.max(1, 1.5 * kb.unit)
