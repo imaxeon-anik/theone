@@ -57,17 +57,37 @@ Rectangle {
     color: silica ? alpha(themeDimmer, light ? 0.72 : 0.82) : "#1f1f1f"
     // An opaque version of the background, for things drawn on top (emoji icon details).
     readonly property color solidColor: silica ? mix(themeDimmer, themePrimary, 0.12) : color
-    readonly property color keyColor: silica ? alpha(themePrimary, light ? 0.16 : 0.14) : "#434343"
+    // Sailfish style: keys are a hint of glass with Silica-like edges (top and bottom
+    // edges bright in the middle and fading to the corners, like Silica's Separator;
+    // the sides faint). Function keys have no glass and dimmer edges and labels.
+    readonly property color keyColor: silica ? alpha(themePrimary, 0.06) : "#434343"
+    readonly property color keyEdgeColor: alpha(themePrimary, light ? 0.45 : 0.55)
+    readonly property color fnEdgeColor: alpha(themePrimary, light ? 0.26 : 0.32)
+    readonly property color keySideColor: alpha(themePrimary, 0.08)
+    readonly property color secondaryTextColor: silica ? alpha(themePrimary, light ? 0.62 : 0.64) : "#ffffff"
+    // The same, solid, for icons painted with their own details (the emoji face).
+    readonly property color secondarySolidColor: silica ? mix(themeDimmer, themePrimary, light ? 0.62 : 0.64) : "#ffffff"
+    // Edges are about one reference pixel, so they keep their weight on dense screens.
+    readonly property real edgeWidth: Math.max(1, Math.round(unit))
+    // The return key is tinted with the highlight colour, solid only for the app's Go/Send.
+    readonly property color returnTintColor: alpha(ambienceColor, light ? 0.12 : 0.18)
+    readonly property color returnEdgeColor: alpha(ambienceColor, 0.7)
+    // Menus (globe languages, accents): the item under the finger is tinted, as in
+    // Silica menus, with its text in the highlight colour; Classic fills it solid.
+    readonly property color menuPickColor: silica ? alpha(ambienceColor, light ? 0.10 : 0.16) : accentColor
+    readonly property color menuPickTextColor: silica ? ambienceColor : accentTextColor
     readonly property color keyPressedColor: silica ? alpha(ambienceColor, 0.45) : "#6b6b6b"
     readonly property color textColor: silica ? themePrimary : "#ffffff"
     readonly property color accentColor: silica ? ambienceColor : "#0a84ff"
     readonly property color accentTextColor: luma(accentColor) > 0.62 ? "#000000" : "#ffffff"
     readonly property color barHighlightColor: silica ? alpha(ambienceColor, 0.4) : keyColor
-    readonly property color barHighlightTextColor: silica ? (light ? themePrimary : ambienceColor) : textColor
+    readonly property color barHighlightTextColor: silica ? ambienceColor : textColor
     readonly property color separatorColor: silica ? alpha(themePrimary, 0.25) : "#4f4f4f"
     readonly property color popupBorderColor: silica ? alpha(ambienceColor, 0.8) : "#2a2a2a"
     // The letter balloon has to be solid to cover the keys under it.
-    readonly property color popupColor: silica ? mix(themeDimmer, ambienceColor, light ? 0.25 : 0.35) : keyColor
+    // Only lightly tinted, so highlight-coloured text on it (the balloon's letter, the
+    // picked menu item) stays readable in every ambience.
+    readonly property color popupColor: silica ? mix(themeDimmer, ambienceColor, 0.12) : keyColor
     readonly property string themeFont: previewAmbience ? (previewAmbience.font || "")
                                       : sailfish.item ? sailfish.item.fontFamily : ""
     // Settings -> "Sailfish font": off keeps Inter in the Sailfish style too.
@@ -671,11 +691,20 @@ Rectangle {
             width: (k.w + (k.bare ? 0 : 2 * kb.grow)) * kb.sx
             height: k.h * kb.sy
             radius: 10 * kb.unit
-            // iOS colours the return key only for Go/Send; the Sailfish style always does.
-            readonly property bool lit: k.type === "return" && (kb.actionHighlighted || kb.silica)
+            // The return key is coloured for the app's Go/Send; the Sailfish style also
+            // tints it the rest of the time.
+            readonly property bool lit: k.type === "return" && kb.actionHighlighted
+            readonly property bool tinted: kb.silica && k.type === "return" && !lit
+            // Function keys in the Sailfish style: no glass, dimmer edges and labels.
+            readonly property bool fn: kb.silica && !k.bare && (k.type === "shift" || k.type === "backspace"
+                                       || k.type === "mode" || k.type === "emoji" || k.type === "globe")
+            readonly property color ink: lit ? kb.accentTextColor : tinted ? kb.accentColor
+                                       : fn ? kb.secondaryTextColor : kb.textColor
             color: k.bare ? "transparent"
                  : lit ? kb.accentColor
                  : (down && k.type !== "char") ? kb.keyPressedColor
+                 : tinted ? kb.returnTintColor
+                 : fn ? "transparent"
                  : kb.keyColor
 
             Text {
@@ -689,12 +718,13 @@ Rectangle {
                     : k.type === "mode" ? k.label
                     : (k.type === "return" && kb.emojiSearch) ? "Done"
                     : (k.type === "return" && kb.actionLabel !== "") ? kb.actionLabel
-                    : (k.type === "space" && kb.multiLang) ? G.get(kb.language).name
+                    : (k.type === "space" && (kb.multiLang || kb.silica)) ? G.get(kb.language).name
                     : ""
-                color: parent.lit ? kb.accentTextColor : kb.textColor
+                color: parent.ink
                 opacity: (k.type === "return" && !kb.actionEnabled && !kb.emojiSearch) ? 0.4
                        : k.type === "space" ? 0.6 : 1
                 font.family: kb.fontFamily
+                font.weight: kb.silica ? Font.Light : Font.Normal
                 font.pixelSize: (k.type === "char" ? 30 : k.type === "space" ? 22 : 26) * kb.unit
             }
 
@@ -703,7 +733,7 @@ Rectangle {
                 anchors.verticalCenterOffset: (k.type === "return" ? -0.6 : 0.8) * kb.unit
                 visible: name !== "" && !kb.trackpad
                 scaleFactor: kb.unit
-                color: parent.lit ? kb.accentTextColor : kb.textColor
+                color: parent.ink
                 cutout: kb.solidColor
                 // The search is always lower case, so shift shows off there.
                 name: k.type === "shift" ? (kb.emojiSearch ? "shift" : kb.shiftState === 2 ? "capsLock" : kb.shiftState === 1 ? "shiftOn" : "shift")
@@ -727,9 +757,63 @@ Rectangle {
                 visible: k.type === "emoji" && !k.bare && !kb.trackpad
                 anchors.centerIn: parent
                 scaleFactor: kb.unit * 0.7
-                color: kb.textColor
+                color: parent.fn && !parent.down ? kb.secondarySolidColor : parent.ink
                 cutout: parent.down ? kb.keyPressedColor : kb.silica ? kb.solidColor : kb.keyColor
                 name: "emoji"
+            }
+        }
+    }
+
+    // Sailfish style: Silica-like key edges, faint sides and top and bottom edges that
+    // fade out before the rounded corners (like Silica's Separator). All keys are drawn
+    // in this one canvas, repainted only when the keys or colours change.
+    Canvas {
+        id: keyEdges
+        anchors.fill: parent
+        visible: kb.silica && kb.page !== "emoji"
+        readonly property var deps: [kb.keys, kb.width, kb.height, kb.grow, kb.actionHighlighted,
+                                     kb.keyEdgeColor, kb.fnEdgeColor, kb.keySideColor,
+                                     kb.returnEdgeColor, kb.accentColor, kb.edgeWidth, visible]
+        onDepsChanged: requestPaint()
+        // The first drawing: nothing above changes when the keyboard first appears.
+        Component.onCompleted: requestPaint()
+        onAvailableChanged: if (available) requestPaint()
+        // Colours as rgba() text: gradient stops take strings, and a colour passed
+        // as a value can lose its alpha on the way.
+        function css(c) {
+            return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + ","
+                    + Math.round(c.b * 255) + "," + c.a + ")"
+        }
+        onPaint: {
+            var ctx = getContext("2d")
+            ctx.clearRect(0, 0, width, height)
+            if (!visible)
+                return
+            var ew = kb.edgeWidth
+            var r = 10 * kb.unit
+            for (var i = 0; i < kb.keys.length; i++) {
+                var k = kb.keys[i]
+                if (k.bare)
+                    continue
+                var ret = k.type === "return"
+                if (ret && kb.actionHighlighted)
+                    continue                      // the solid Go/Send key has no edges
+                var fn = k.type === "shift" || k.type === "backspace" || k.type === "mode"
+                      || k.type === "emoji" || k.type === "globe"
+                var edge = ret ? kb.returnEdgeColor : fn ? kb.fnEdgeColor : kb.keyEdgeColor
+                var side = ret ? kb.alpha(kb.accentColor, 0.15) : kb.keySideColor
+                var x = (k.x - kb.grow) * kb.sx, y = k.y * kb.sy
+                var w = (k.w + 2 * kb.grow) * kb.sx, h = k.h * kb.sy
+                ctx.fillStyle = css(side)
+                ctx.fillRect(x, y + r, ew, h - 2 * r)
+                ctx.fillRect(x + w - ew, y + r, ew, h - 2 * r)
+                var g = ctx.createLinearGradient(x, 0, x + w, 0)
+                g.addColorStop(0.12, css(kb.alpha(edge, 0)))
+                g.addColorStop(0.5, css(edge))
+                g.addColorStop(0.88, css(kb.alpha(edge, 0)))
+                ctx.fillStyle = g
+                ctx.fillRect(x, y, w, ew)
+                ctx.fillRect(x, y + h - ew, w, ew)
             }
         }
     }
@@ -1110,7 +1194,8 @@ Rectangle {
                     width: parent.width - 10 * kb.unit
                     height: 48 * kb.sy
                     radius: 9 * kb.unit
-                    visible: parent.lit
+                    // The Sailfish style marks the chosen word by its colour alone.
+                    visible: parent.lit && (!kb.silica || kb.barPressed === index)
                     color: kb.barPressed === index ? kb.keyPressedColor : kb.barHighlightColor
                 }
                 Text {
@@ -1121,8 +1206,11 @@ Rectangle {
                     elide: Text.ElideMiddle
                     visible: !parent.chip
                     text: parent.item && !parent.chip ? (parent.item.quoted ? "\u201C" + parent.item.text + "\u201D" : parent.item.text) : ""
-                    color: parent.lit && kb.barPressed !== index && kb.silica ? kb.barHighlightTextColor : kb.textColor
+                    color: parent.lit && kb.barPressed !== index && kb.silica ? kb.barHighlightTextColor
+                         : kb.silica && parent.item && parent.item.quoted ? kb.secondaryTextColor
+                         : kb.textColor
                     font.family: kb.fontFamily
+                    font.weight: kb.silica && parent.lit ? Font.DemiBold : Font.Normal
                     font.pixelSize: 24 * kb.unit
                 }
 
@@ -1365,7 +1453,7 @@ Rectangle {
         kh: kb.popupKey ? kb.popupKey.h * kb.sy : 0
         text: kb.popupKey ? kb.labelFor(kb.popupKey) : ""
         color: kb.popupColor
-        textColor: kb.textColor
+        textColor: kb.silica ? kb.ambienceColor : kb.textColor
         edgeColor: kb.silica ? kb.popupBorderColor : "transparent"
         fontFamily: kb.fontFamily
         unit: kb.unit
@@ -1381,7 +1469,7 @@ Rectangle {
         radius: 10 * kb.unit
         color: kb.popupColor
         border.color: kb.popupBorderColor
-        border.width: 1
+        border.width: kb.silica ? kb.edgeWidth : 1
         x: kb.accentKey ? Math.max(4 * kb.unit, Math.min(kb.width - width - 4 * kb.unit,
                                                          kb.accentKey.x * kb.sx - 6 * kb.unit)) : 0
         y: kb.accentKey ? kb.accentKey.y * kb.sy - height - 8 * kb.sy : 0
@@ -1395,12 +1483,13 @@ Rectangle {
                     width: accentPopup.cellW
                     height: accentPopup.height - 12 * kb.unit
                     radius: 8 * kb.unit
-                    color: index === kb.accentIndex ? kb.accentColor : "transparent"
+                    color: index === kb.accentIndex ? kb.menuPickColor : "transparent"
                     Text {
                         anchors.centerIn: parent
                         text: kb.shiftState > 0 ? modelData.toUpperCase() : modelData
-                        color: index === kb.accentIndex ? kb.accentTextColor : kb.textColor
+                        color: index === kb.accentIndex ? kb.menuPickTextColor : kb.textColor
                         font.family: kb.fontFamily
+                        font.weight: !kb.silica ? Font.Normal : index === kb.accentIndex ? Font.DemiBold : Font.Light
                         font.pixelSize: 32 * kb.unit
                     }
                 }
@@ -1421,7 +1510,7 @@ Rectangle {
         radius: 10 * kb.unit
         color: kb.popupColor
         border.color: kb.popupBorderColor
-        border.width: 1
+        border.width: kb.silica ? kb.edgeWidth : 1
 
         Repeater {
             model: kb.languages
@@ -1431,13 +1520,14 @@ Rectangle {
                 width: langMenu.width - 2 * langMenu.pad
                 height: langMenu.rowH
                 radius: 8 * kb.unit
-                color: index === kb.langMenuIndex ? kb.accentColor : "transparent"
+                color: index === kb.langMenuIndex ? kb.menuPickColor : "transparent"
                 Text {
                     x: 14 * kb.unit
                     anchors.verticalCenter: parent.verticalCenter
                     text: G.get(modelData).name
-                    color: index === kb.langMenuIndex ? kb.accentTextColor : kb.textColor
+                    color: index === kb.langMenuIndex ? kb.menuPickTextColor : kb.textColor
                     font.family: kb.fontFamily
+                    font.weight: !kb.silica ? Font.Normal : index === kb.langMenuIndex ? Font.DemiBold : Font.Light
                     font.pixelSize: 24 * kb.unit
                 }
             }

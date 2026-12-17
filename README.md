@@ -9,7 +9,7 @@ the emoji are Google's Noto Emoji.
 
 | theOne Classic | Sailfish style |
 | --- | --- |
-| ![theOne Classic: dark rounded keys with the suggestion bar](docs/classic.png) | ![Sailfish style: see-through keys over the ambience](docs/sailfish.png) |
+| ![theOne Classic: dark rounded keys with the suggestion bar](docs/classic.png) | ![Sailfish style: Silica-like key edges and the highlight colour over the ambience](docs/sailfish.png) |
 
 ![Typing: the letter balloon, and the accent popup on a long press](docs/typing.png)
 
@@ -19,6 +19,8 @@ the emoji are Google's Noto Emoji.
 - Long-press a letter for accents; long-press or drag the space bar to move the cursor
 - Suggestion bar like iOS: the typed word in quotes, the autocorrection
   highlighted, and next-word predictions after a space
+- Copy and paste: a **Paste** chip on the left of the suggestion bar whenever the clipboard
+  has text (hold it to clear the clipboard), and **Cut** and **Copy** while text is selected
 - Autocorrect on space, punctuation and return; backspace right after a correction
   undoes it, and the keyboard then keeps that word
 - Learns your words and which word tends to follow which (kept in dconf at
@@ -36,6 +38,8 @@ the emoji are Google's Noto Emoji.
 
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.
+
+![The Paste chip with a preview of a copied link, and Cut and Copy after copying](docs/copy-paste.png)
 
 ![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
 
@@ -79,8 +83,12 @@ The keys keep their size, place and behaviour in both; only colours, font and dr
 
 ```bash
 theone-keyboard style classic    # theOne Classic: dark rounded keys (default)
-theone-keyboard style sailfish   # see-through glass keys in the ambience's colours and font
+theone-keyboard style sailfish   # Silica-like keys in the ambience's colours and font
 ```
+
+The Sailfish style keeps the iOS layout but draws it the Sailfish way: a hint of glass in
+each key with Silica-like edges, the Sailfish font, and the ambience's highlight colour for
+what is active (the chosen suggestion, the return key, the pressed letter, menu picks).
 
 **Key size** (Settings, or `theone-keyboard keys standard|wide`): Wide draws every key a
 little bigger, with the gaps narrowed from 9 to 6 units. Touches still go to the nearest
