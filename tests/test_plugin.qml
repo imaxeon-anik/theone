@@ -15,7 +15,9 @@ Item {
     readonly property var kb: loader.item ? loader.item.children[0].children[0] : null
     property int failures: 0
     property int vibrations: 0   // the pulse count before holding backspace
-    property int cursorSteps: 0  // trackpad cursor moves, counted from kb.cursorStep
+    property int cursorSteps: 0  // trackpad cursor moves, counted from kb.cursorStep (right +1, left -1)
+    property int linesUp: 0      // trackpad line moves, counted from kb.cursorLine
+    property int linesDown: 0
     property int step: 0
 
     function check(name, ok, detail) {
@@ -33,6 +35,46 @@ Item {
         kb.endTouch(id || 1, (k.x + k.w / 2) * kb.sx, (k.y + k.h / 2) * kb.sy, false)
     }
     function tap(k) { press(k); release(k) }
+    // Trackpad, up and down: hold space (a later step checks it).
+    property real tpX: 0
+    property real tpY: 0
+    property int edgeStop: 0
+    function trackpadAt() {
+        var s = keyFor(function (k) { return k.type === "space" })
+        tpX = (s.x + s.w / 2) * kb.sx
+        tpY = (s.y + s.h / 2) * kb.sy
+        kb.startTouch(7, tpX, tpY)
+    }
+    function trackpadChecks(mode) {
+        check(mode + ": holding space starts the trackpad", kb.trackpad, kb.trackpad)
+        cursorSteps = 0; linesUp = 0; linesDown = 0
+        kb.moveTouch(7, tpX, tpY + 37 * kb.sy)
+        check(mode + ": sliding down moves a line down", linesDown === 1 && linesUp === 0, linesDown + "/" + linesUp)
+        kb.moveTouch(7, tpX, tpY - 37 * kb.sy)
+        check(mode + ": sliding up moves up", linesUp === 2, linesUp)
+        linesUp = 0; linesDown = 0
+        kb.moveTouch(7, tpX + 131 * kb.sx, tpY - 20 * kb.sy)
+        check(mode + ": a sideways slide with a wobble keeps the line",
+              cursorSteps === 10 && linesUp === 0 && linesDown === 0, cursorSteps + " " + linesUp + "/" + linesDown)
+        // Rest at the bottom edge (checked after a pause).
+        linesDown = 0
+        kb.moveTouch(7, tpX + 131 * kb.sx, kb.height - 2 * kb.sy)
+        linesDown = 0      // the slide itself may move a few lines; count only the repeat
+    }
+    function edgeChecks(mode) {
+        check(mode + ": resting at the bottom edge keeps moving down", linesDown >= 3, linesDown)
+        // Out of the edge (stays still) and to the right edge.
+        kb.moveTouch(7, kb.width - 2 * kb.sx, kb.height - 30 * kb.sy)
+        edgeStop = linesDown
+        cursorSteps = 0
+    }
+    function edgeEnd(mode) {
+        check(mode + ": leaving the bottom edge stops the lines", linesDown === edgeStop, linesDown + " " + edgeStop)
+        check(mode + ": resting at the right edge keeps moving right", cursorSteps >= 5, cursorSteps)
+        kb.endTouch(7, kb.width - 2 * kb.sx, kb.height - 30 * kb.sy, false)
+        check(mode + ": letting go stops it and types nothing", !kb.trackpad && kb.edgeX === 0 && text() === "",
+              kb.trackpad + " " + JSON.stringify(text()))
+    }
     // Slide one finger through the word's letters.
     function swipe(word) {
         var pts = []
@@ -458,7 +500,22 @@ Item {
             kb.endTouch(6, x, y, false)
             check("a slide on space types a space", text() === " ", JSON.stringify(text()))
             clearText()
+            trackpadAt()
         },
+        // Trackpad up and down, and resting at the edges, in the standard and compact layouts.
+        function () {},
+        function () { trackpadChecks("standard") },
+        function () {},
+        function () { edgeChecks("standard") },
+        function () {},
+        function () { edgeEnd("standard"); kb.storeLoader.item.compact = true },
+        function () { trackpadAt() },
+        function () {},
+        function () { trackpadChecks("compact") },
+        function () {},
+        function () { edgeChecks("compact") },
+        function () {},
+        function () { edgeEnd("compact"); kb.storeLoader.item.compact = false; clearText() },
 
         // Edit bar: Cut | Copy | Paste while text is selected.
         function () {
@@ -669,7 +726,8 @@ Item {
     Connections {
         target: t.kb
         ignoreUnknownSignals: true
-        onCursorStep: t.cursorSteps++
+        onCursorStep: t.cursorSteps += direction
+        onCursorLine: if (direction < 0) t.linesUp++; else t.linesDown++
     }
 
     Timer {

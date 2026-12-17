@@ -44,6 +44,8 @@ Item {
             onActionKey: MInputMethodQuick.activateActionKey()
             onCursorStep: MInputMethodQuick.sendKey(direction < 0 ? Qt.Key_Left : Qt.Key_Right,
                                                     0, "", Maliit.KeyClick)
+            onCursorLine: MInputMethodQuick.sendKey(direction < 0 ? Qt.Key_Up : Qt.Key_Down,
+                                                    0, "", Maliit.KeyClick)
             onContextWanted: root.syncContext(true)
             onHeightChanged: root.updateRegion()
         }

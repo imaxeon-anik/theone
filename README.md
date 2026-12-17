@@ -16,7 +16,7 @@ the emoji are Google's Noto Emoji.
 - Solid rounded keys, magnified letter balloon while pressing
 - Shift: tap for one capital, double-tap for caps lock; automatic capitals at sentence start
 - Double space types ". "
-- Long-press a letter for accents; hold the space bar, then slide, to move the cursor
+- Long-press a letter for accents; hold the space bar, then slide, to move the cursor (also up and down; rest at the keyboard's edge to keep it moving)
 - Suggestion bar like iOS: the typed word in quotes, the autocorrection
   highlighted, and next-word predictions after a space
 - Copy and paste: a **Paste** chip on the left of the suggestion bar whenever the clipboard

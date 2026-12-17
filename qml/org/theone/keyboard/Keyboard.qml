@@ -151,6 +151,7 @@ Rectangle {
     signal backspace()
     signal actionKey()
     signal cursorStep(int direction)
+    signal cursorLine(int direction)  // trackpad: -1 up a line, 1 down
     signal contextWanted()          // asks the plugin to call syncContext() with fresh text
 
     // --- suggestions ----------------------------------------------------------------
@@ -961,9 +962,14 @@ Rectangle {
             }
         }
         if (t.mode === "trackpad") {
-            var step = 13 * sx
+            // Sideways a character every 13 units, up and down a line every 36, counted
+            // apart so a diagonal slide moves both ways and a sideways wobble keeps the line.
+            var step = 13 * sx, vstep = 36 * sy
             while (px - t.lastX > step) { cursorStep(1); t.lastX += step }
             while (t.lastX - px > step) { cursorStep(-1); t.lastX -= step }
+            while (py - t.lastY > vstep) { cursorLine(1); t.lastY += vstep }
+            while (t.lastY - py > vstep) { cursorLine(-1); t.lastY -= vstep }
+            setEdge(px, py)
             return
         }
         var k = keyAt(px, py)
@@ -977,6 +983,7 @@ Rectangle {
             // more than half a key cancels the hold, and the trackpad moves from where
             // the finger is when the hold fires.
             t.lastX = px
+            t.lastY = py
             var mx = (px - t.startX) / sx, my = (py - t.startY) / sy
             if (holdTimer.pointId === id && mx * mx + my * my > 0.25 * L.PITCH * L.PITCH)
                 holdTimer.stop()
@@ -1029,6 +1036,7 @@ Rectangle {
                 setLanguage(languages[langMenuIndex])
         } else if (t.mode === "trackpad") {
             trackpad = false
+            setEdge(-1, -1, true)
         } else if (!t.done && t.key && !cancelled) {
             var k = t.key
             if (k.type === "char") {
@@ -1127,7 +1135,49 @@ Rectangle {
             return
         t.mode = "trackpad"
         trackpad = true
+        if (t.lastY === undefined)
+            t.lastY = t.startY
+        setEdge(-1, -1, true)
         refreshPressed()
+    }
+
+    // Trackpad edges: the space bar is near the bottom, so there is little room to slide.
+    // A finger resting in the outer 15 units (or above the keyboard) keeps the cursor
+    // moving that way: after 300 ms, a character every 60 ms or a line every 150 ms.
+    property int edgeX: 0
+    property int edgeY: 0
+    property double edgeSince: 0
+    property double edgeLastX: 0
+    property double edgeLastY: 0
+    function setEdge(px, py, off) {
+        var e = 15
+        var dx = off ? 0 : px < e * sx ? -1 : px > width - e * sx ? 1 : 0
+        var dy = off ? 0 : py < 0 ? -1 : py > height - e * sy ? 1 : 0
+        if (dx === edgeX && dy === edgeY)
+            return
+        edgeX = dx
+        edgeY = dy
+        edgeSince = edgeLastX = edgeLastY = Date.now()
+    }
+    function edgeTick() {
+        var now = Date.now()
+        if (now - edgeSince < 300)
+            return
+        if (edgeX !== 0 && now - Math.max(edgeLastX, edgeSince + 240) >= 60) {
+            cursorStep(edgeX)
+            edgeLastX = now
+        }
+        if (edgeY !== 0 && now - Math.max(edgeLastY, edgeSince + 150) >= 150) {
+            cursorLine(edgeY)
+            edgeLastY = now
+        }
+    }
+    Timer {
+        id: edgeTimer
+        interval: 30
+        repeat: true
+        running: kb.trackpad && (kb.edgeX !== 0 || kb.edgeY !== 0)
+        onTriggered: kb.edgeTick()
     }
 
     Timer {
