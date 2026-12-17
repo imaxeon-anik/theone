@@ -10,6 +10,8 @@ the emoji are Google's Noto Emoji.
 | theOne Classic | Sailfish style |
 | --- | --- |
 | ![theOne Classic: dark rounded keys with the suggestion bar](docs/classic.png) | ![Sailfish style: Silica-like key edges and the highlight colour over the ambience](docs/sailfish.png) |
+| **Compact layout** | **Compact layout with the emoji key** |
+| ![Compact layout: no strip below the keys, so the keyboard is shorter](docs/compact.png) | ![Compact layout with the emoji key next to 123](docs/compact-emoji.png) |
 
 - Solid rounded keys, magnified letter balloon while pressing
 - Shift: tap for one capital, double-tap for caps lock; automatic capitals at sentence start
@@ -43,11 +45,9 @@ the emoji are Google's Noto Emoji.
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.
 
-![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
-
-![Compact layout: no strip below the keys, so the keyboard is shorter](docs/compact.png)
-
 ![The settings page: style, key size, compact layout, emoji key, languages, swipe typing, key vibration and learned words](docs/settings.png)
+
+![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
 
 ## Build
 
