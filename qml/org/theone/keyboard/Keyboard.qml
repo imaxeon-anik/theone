@@ -936,8 +936,14 @@ Rectangle {
             showPopupFor(k)
             holdTimer.restart()
             refreshPressed()
-        } else if (t.key && t.key.type === "space" && Math.abs(px - t.startX) > 20 * sx) {
-            enterTrackpad(id)
+        } else if (t.key && t.key.type === "space" && t.mode === "") {
+            // The trackpad starts only from a still hold on space, as on iOS: moving
+            // more than half a key cancels the hold, and the trackpad moves from where
+            // the finger is when the hold fires.
+            t.lastX = px
+            var mx = (px - t.startX) / sx, my = (py - t.startY) / sy
+            if (holdTimer.pointId === id && mx * mx + my * my > 0.25 * L.PITCH * L.PITCH)
+                holdTimer.stop()
         }
     }
 

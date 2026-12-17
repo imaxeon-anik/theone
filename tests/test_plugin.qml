@@ -15,6 +15,7 @@ Item {
     readonly property var kb: loader.item ? loader.item.children[0].children[0] : null
     property int failures: 0
     property int vibrations: 0   // the pulse count before holding backspace
+    property int cursorSteps: 0  // trackpad cursor moves, counted from kb.cursorStep
     property int step: 0
 
     function check(name, ok, detail) {
@@ -358,6 +359,42 @@ Item {
             clearText()
         },
 
+        // Trackpad: only a still hold on space starts it; a slide on space doesn't.
+        function () {
+            clearText()
+            var s = keyFor(function (k) { return k.type === "space" })
+            var x = (s.x + s.w / 2) * kb.sx, y = (s.y + s.h / 2) * kb.sy
+            kb.startTouch(6, x, y)
+            kb.moveTouch(6, x + 0.4 * 60.9 * kb.sx, y)     // a small wobble keeps the hold
+            check("a short slide on space doesn't start the trackpad", !kb.trackpad, kb.trackpad)
+        },
+        // Nothing: give the 420 ms hold a whole extra step (see the paste chip hold).
+        function () {},
+        function () {
+            var s = keyFor(function (k) { return k.type === "space" })
+            var x = (s.x + s.w / 2 + 0.4 * 60.9) * kb.sx, y = (s.y + s.h / 2) * kb.sy
+            check("holding space starts the trackpad", kb.trackpad, kb.trackpad)
+            t.cursorSteps = 0
+            kb.moveTouch(6, x, y)
+            check("the trackpad starts where the finger is, without a jump", t.cursorSteps === 0, t.cursorSteps)
+            kb.endTouch(6, x, y, false)
+            check("releasing the trackpad types nothing", text() === "" && !kb.trackpad, JSON.stringify(text()))
+            // A slide longer than half a key before the hold cancels it.
+            s = keyFor(function (k) { return k.type === "space" })
+            x = (s.x + s.w / 2) * kb.sx
+            kb.startTouch(6, x, y)
+            kb.moveTouch(6, x + 61 * kb.sx, y)
+        },
+        function () {},
+        function () {
+            var s = keyFor(function (k) { return k.type === "space" })
+            var x = (s.x + s.w / 2 + 61) * kb.sx, y = (s.y + s.h / 2) * kb.sy
+            check("a slide on space then a pause doesn't start the trackpad", !kb.trackpad, kb.trackpad)
+            kb.endTouch(6, x, y, false)
+            check("a slide on space types a space", text() === " ", JSON.stringify(text()))
+            clearText()
+        },
+
         // Edit bar: Cut | Copy | Paste while text is selected.
         function () {
             clearText()
@@ -524,6 +561,12 @@ Item {
             Qt.quit()
         }
     ]
+
+    Connections {
+        target: t.kb
+        ignoreUnknownSignals: true
+        onCursorStep: t.cursorSteps++
+    }
 
     Timer {
         interval: 600
