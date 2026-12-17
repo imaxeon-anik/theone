@@ -26,6 +26,18 @@ Item {
         key: "/apps/theone-keyboard/swipe"
         defaultValue: false
     }
+    property alias compact: cmp.value    // compact layout: no strip below the keys
+    ConfigurationValue {
+        id: cmp
+        key: "/apps/theone-keyboard/compact"
+        defaultValue: false
+    }
+    property alias emojiKey: ek.value    // the emoji key shown (true) or hidden
+    ConfigurationValue {
+        id: ek
+        key: "/apps/theone-keyboard/emoji-key"
+        defaultValue: true
+    }
     property alias keyVibration: kv.value  // a short vibration on key press (system setting permitting)
     ConfigurationValue {
         id: kv

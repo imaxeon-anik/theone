@@ -7,6 +7,7 @@
 
 var REF_W = 618
 var REF_H = 495
+var COMPACT_H = 420        // compact layout: no strip below the keys
 
 var MARGIN = 9
 var GAP = 9
@@ -59,22 +60,28 @@ function letterRow(chars, row) {
 }
 
 // With more than one language the strip below the keys holds the globe key, and the
-// emoji key moves next to 123, as on iOS.
-function bottomRow(modeLabel, modeTarget, multi) {
-    if (multi)
-        return [
+// emoji key moves next to 123, as on iOS. Compact: no strip, so no globe (swipe on space
+// switches language), and the emoji key always sits next to 123. emoji false: no emoji key.
+function bottomRow(modeLabel, modeTarget, multi, compact, emoji) {
+    var keys
+    if (emoji && (multi || compact))
+        keys = [
             { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 70, row: 3 },
             { type: "emoji", x: 88, w: 70, row: 3 },
             { type: "space", x: 167, w: 288, row: 3 },
-            { type: "return", x: 465, w: 144, row: 3 },
-            { type: "globe", x: 9, w: 102, row: 4, bare: true }
+            { type: "return", x: 465, w: 144, row: 3 }
         ]
-    return [
-        { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 142, row: 3 },
-        { type: "space", x: 161, w: 294, row: 3 },
-        { type: "return", x: 465, w: 144, row: 3 },
-        { type: "emoji", x: 9, w: 102, row: 4, bare: true }
-    ]
+    else
+        keys = [
+            { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 142, row: 3 },
+            { type: "space", x: 161, w: 294, row: 3 },
+            { type: "return", x: 465, w: 144, row: 3 }
+        ]
+    if (!compact && multi)
+        keys.push({ type: "globe", x: 9, w: 102, row: 4, bare: true })
+    else if (!compact && emoji)
+        keys.push({ type: "emoji", x: 9, w: 102, row: 4, bare: true })
+    return keys
 }
 
 function accentsFor(ch, lang) {
@@ -100,23 +107,26 @@ function finish(keys, lang) {
     return keys
 }
 
-// lang: a Languages.js code (default English); multi: more than one language is on.
-function keysFor(page, lang, multi) {
+// lang: a Languages.js code (default English); multi: more than one language is on;
+// compact: the compact layout; emoji: false hides the emoji key (default shown).
+function keysFor(page, lang, multi, compact, emoji) {
     var keys
+    compact = compact === true
+    emoji = emoji !== false
     if (page === "numbers") {
         keys = charRow("1234567890".split(""), MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""], MARGIN, PITCH, KEY_W, 1))
             .concat([{ type: "mode", label: "#+=", target: "symbols", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("ABC", "letters", multi))
+            .concat(bottomRow("ABC", "letters", multi, compact, emoji))
     } else if (page === "symbols") {
         keys = charRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"], MARGIN, PITCH, KEY_W, 1))
             .concat([{ type: "mode", label: "123", target: "numbers", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("ABC", "letters", multi))
+            .concat(bottomRow("ABC", "letters", multi, compact, emoji))
     } else {
         var rows = G.get(lang).rows
         keys = letterRow(rows[0].split(""), 0)
@@ -124,7 +134,7 @@ function keysFor(page, lang, multi) {
             .concat([{ type: "shift", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(letterRow(rows[2].split(""), 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("123", "numbers", multi))
+            .concat(bottomRow("123", "numbers", multi, compact, emoji))
     }
     return finish(keys, lang)
 }
@@ -136,9 +146,12 @@ function bandOf(y) {
     return -1
 }
 
-// x, y in reference units. Returns the key object or null.
-function hitTest(keys, x, y) {
+// x, y in reference units. Returns the key object or null. Compact: the few units below
+// the bottom row belong to it.
+function hitTest(keys, x, y, compact) {
     var row = bandOf(y)
+    if (compact && row === 4)
+        row = 3
     if (row < 0)
         return null
     var best = null, bestDist = 1e9

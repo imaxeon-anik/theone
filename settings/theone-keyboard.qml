@@ -115,6 +115,18 @@ Page {
     }
 
     ConfigurationValue {
+        id: compact
+        key: "/apps/theone-keyboard/compact"
+        defaultValue: false
+    }
+
+    ConfigurationValue {
+        id: emojiKey
+        key: "/apps/theone-keyboard/emoji-key"
+        defaultValue: true
+    }
+
+    ConfigurationValue {
         id: keyVibration
         key: "/apps/theone-keyboard/key-vibration"
         defaultValue: true
@@ -156,8 +168,8 @@ Page {
             TextSwitch {
                 text: "Use theOne keyboard"
                 description: page.active
-                             ? "theOne is your keyboard. Turn off to go back to the Sailfish keyboard."
-                             : "The Sailfish keyboard is in use. Turn on to use theOne."
+                             ? "theOne is your keyboard."
+                             : "The Sailfish keyboard is in use."
                 automaticCheck: false
                 checked: page.active
                 busy: page.switching
@@ -172,7 +184,7 @@ Page {
                 currentIndex: Math.max(0, page.modes.indexOf(String(ambience.value)))
                 description: [
                     "Dark rounded keys on a solid background.",
-                    "Sailfish look: see-through glass keys over your ambience, in its own colours and font."
+                    "See-through keys in your ambience's colours."
                 ][currentIndex]
                 menu: ContextMenu {
                     MenuItem { text: "theOne Classic"; onClicked: ambience.value = "off" }
@@ -194,12 +206,31 @@ Page {
                 label: "Key size"
                 currentIndex: wideKeys.value === true ? 1 : 0
                 description: currentIndex === 1
-                             ? "Keys look a little bigger, with narrower gaps. Each key still responds to the same area."
+                             ? "Bigger keys, narrower gaps."
                              : "Keys and gaps as designed."
                 menu: ContextMenu {
                     MenuItem { text: "Standard"; onClicked: wideKeys.value = false }
                     MenuItem { text: "Wide"; onClicked: wideKeys.value = true }
                 }
+            }
+
+            TextSwitch {
+                text: "Compact layout"
+                description: checked
+                             ? (page.enabledLanguages.length > 1
+                                ? "Shorter keyboard. Swipe on the space bar to switch language."
+                                : "Shorter keyboard.")
+                             : "A strip below the keys, as on iOS."
+                automaticCheck: false
+                checked: compact.value === true
+                onClicked: compact.value = !checked
+            }
+
+            TextSwitch {
+                text: "Emoji key"
+                automaticCheck: false
+                checked: emojiKey.value !== false
+                onClicked: emojiKey.value = !checked
             }
 
             SectionHeader { text: "Languages" }
@@ -210,9 +241,11 @@ Page {
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeSmall
-                text: page.enabledLanguages.length > 1
-                      ? "Tap the globe key below the keys to switch language, or hold it to pick one. Each language has its own keys, suggestions and learned words."
-                      : "Turn on more than one to get a globe key for switching. Each language has its own keys, suggestions and learned words."
+                text: page.enabledLanguages.length > 1 && compact.value === true
+                      ? "Swipe on the space bar to switch language."
+                      : page.enabledLanguages.length > 1
+                      ? "Tap the globe to switch language, or hold it to pick one."
+                      : "Turn on more than one to switch between them."
             }
 
             Repeater {
@@ -232,8 +265,8 @@ Page {
             TextSwitch {
                 text: "Swipe typing"
                 description: checked
-                             ? "Slide your finger from letter to letter without lifting it, and theOne writes the word. Other guesses appear in the suggestion bar; backspace right after a swipe removes the word."
-                             : "Type by tapping keys only. Turn on to also write words by sliding across the letters."
+                             ? "Slide across the letters to write a word. Backspace right after removes it."
+                             : "Tap keys only."
                 automaticCheck: false
                 checked: swipe.value === true
                 onClicked: swipe.value = !checked
@@ -242,8 +275,8 @@ Page {
             TextSwitch {
                 text: "Key vibration"
                 description: checked
-                             ? "A short vibration when you press a key, if touch-screen vibration is on in the phone's sound and feedback settings."
-                             : "The keyboard never vibrates, whatever the phone's own vibration setting."
+                             ? "Follows the phone's touch-vibration setting."
+                             : "The keyboard never vibrates."
                 automaticCheck: false
                 checked: keyVibration.value !== false
                 onClicked: keyVibration.value = !checked
@@ -258,9 +291,9 @@ Page {
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeSmall
                 text: page.learnedCount === 0
-                      ? "theOne hasn't learned any words yet. It learns the words you type so it stops correcting them and suggests them."
+                      ? "No learned words yet. theOne learns what you type, to suggest it and not correct it."
                       : (page.learnedCount === 1 ? "1 learned word." : page.learnedCount + " learned words.")
-                        + " These are words you type that theOne suggests and won't correct."
+                        + " Suggested, never corrected."
             }
 
             Item { width: 1; height: Theme.paddingLarge }

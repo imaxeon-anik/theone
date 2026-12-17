@@ -516,6 +516,45 @@ Item {
             kb.storeLoader.item.languages = "en"
             check("back to one language: no globe key", keyFor(function (k) { return k.type === "globe" }) === null, "")
         },
+        // Compact layout: no strip, swipe on space for languages; the emoji key setting.
+        function () {
+            clearText()
+            var st = kb.storeLoader.item, h0 = kb.height
+            function key(ty, row) { return keyFor(function (k) { return k.type === ty && (row === undefined || k.row === row) }) }
+            function swipeSpace(dx) {
+                var s = key("space"), x = (s.x + s.w / 2) * kb.sx, y = (s.y + s.h / 2) * kb.sy
+                kb.startTouch(6, x, y)
+                kb.moveTouch(6, x + dx * kb.sx, y)
+                kb.endTouch(6, x + dx * kb.sx, y, false)
+            }
+            st.compact = true
+            check("compact: shorter, nothing below the keys, emoji next to 123",
+                  kb.height < h0 && keyFor(function (k) { return k.row === 4 }) === null && key("emoji", 3) !== null,
+                  kb.height + " " + h0)
+            st.languages = "en,de"
+            check("compact, two languages: no globe key", key("globe") === null, "")
+            swipeSpace(30)
+            check("compact: a short swipe on space types a space, keeps the language",
+                  kb.language === "en" && text() === " ", kb.language + " " + JSON.stringify(text()))
+            clearText()
+            swipeSpace(100)
+            check("compact: swipe right on space switches to German, types nothing",
+                  kb.language === "de" && text() === "", kb.language + " " + JSON.stringify(text()))
+            swipeSpace(-100)
+            check("compact: swipe left on space switches back", kb.language === "en", kb.language)
+            tapType("space")
+            check("compact: a tap on space still types a space", text() === " ", JSON.stringify(text()))
+            st.emojiKey = false
+            check("emoji key off: no emoji key, wider space", key("emoji") === null && key("space").w === 294, "")
+            st.compact = false
+            check("emoji key off, two languages, not compact: the globe stays below the keys",
+                  key("globe", 4) !== null && key("emoji") === null, "")
+            st.languages = "en"
+            check("emoji key off, one language: nothing below the keys",
+                  keyFor(function (k) { return k.row === 4 }) === null, "")
+            st.emojiKey = true
+            clearText()
+        },
         function () {
             MInputMethodQuick.appOrientation = 90
         },

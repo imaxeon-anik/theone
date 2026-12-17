@@ -14,7 +14,7 @@ Rectangle {
     readonly property real sx: width / L.REF_W
     readonly property real sy: Math.min(sx, maxHeight / L.REF_H)
     readonly property real unit: Math.min(sx, sy)
-    height: Math.round(L.REF_H * sy)
+    height: Math.round((compact ? L.COMPACT_H : L.REF_H) * sy)
 
     // --- look -----------------------------------------------------------------------
     // Style: "off" is the iOS look as is (dark); "silica" draws the same keys the Sailfish
@@ -39,6 +39,11 @@ Rectangle {
     // Key vibration (Settings -> theOne keyboard). On by default; the system's own
     // touch-vibration setting still decides whether anything vibrates.
     readonly property bool keyVibration: store.item ? store.item.keyVibration !== false : true
+    // Compact layout: no strip below the keys; swipe on space switches language.
+    readonly property bool compact: previewAmbience && previewAmbience.compact !== undefined ? previewAmbience.compact
+                                  : store.item ? store.item.compact === true : false
+    readonly property bool showEmoji: previewAmbience && previewAmbience.emoji !== undefined ? previewAmbience.emoji
+                                    : store.item ? store.item.emojiKey !== false : true
     readonly property bool themeLight: previewAmbience ? previewAmbience.light
                                      : sailfish.item ? sailfish.item.light : false
     readonly property bool light: silica && themeLight
@@ -126,7 +131,7 @@ Rectangle {
     property var langMenuKey: null        // the globe key while its language list is open
     property int langMenuIndex: 0
 
-    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang)
+    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang, compact, showEmoji)
     property var pressedIndexes: []
     property var popupKey: null
     property var accentKey: null
@@ -493,9 +498,10 @@ Rectangle {
             indexTimer.restart()
     }
 
-    function nextLanguage() {
-        var i = languages.indexOf(language)
-        setLanguage(languages[(i + 1) % languages.length])
+    function nextLanguage() { stepLanguage(1) }
+    function stepLanguage(d) {
+        var i = languages.indexOf(language), n = languages.length
+        setLanguage(languages[((i + d) % n + n) % n])
     }
 
     // Called by the plugin when the editor's text/cursor changes.
@@ -825,7 +831,7 @@ Rectangle {
     property var touches: ({})    // pointId -> { key, startX, lastX, done, mode }
 
     function keyAt(px, py) {
-        return L.hitTest(keys, px / sx, py / sy)
+        return L.hitTest(keys, px / sx, py / sy, compact)
     }
 
     function setPressed(list) { pressedIndexes = list }
@@ -1000,7 +1006,13 @@ Rectangle {
                 if (page !== "letters" && k.ch === "'")
                     page = "letters"
             } else if (k.type === "space") {
-                typeSpace()
+                // Compact: a clear sideways swipe on space (1.5 keys or more) switches language (right: next).
+                var fx = (px - t.startX) / sx, fy = (py - t.startY) / sy
+                if (compact && multiLang && !emojiSearch && Math.abs(fx) > 1.5 * L.PITCH && Math.abs(fx) > 2 * Math.abs(fy)) {
+                    stepLanguage(fx > 0 ? 1 : -1)
+                } else {
+                    typeSpace()
+                }
             } else if (k.type === "return" && emojiSearch) {
                 endEmojiSearch("letters")
             } else if (k.type === "return") {
@@ -1565,6 +1577,7 @@ Rectangle {
         anchors.fill: parent
         visible: kb.page === "emoji"
         readonly property var emojiData: L.emojiList()
+        readonly property real lift: kb.compact ? L.REF_H - L.COMPACT_H : 0   // compact: shorter page
 
         Rectangle {
             id: searchPill
@@ -1604,9 +1617,9 @@ Rectangle {
             x: 6 * kb.sx
             y: 70 * kb.sy
             width: parent.width - 12 * kb.sx
-            height: 316 * kb.sy
+            height: (316 - emojiPage.lift) * kb.sy
             flow: GridView.FlowTopToBottom
-            cellHeight: height / 5
+            cellHeight: height / (kb.compact ? 4 : 5)
             cellWidth: cellHeight * 1.0
             clip: true
             model: kb.page === "emoji" ? emojiPage.emojiData.all : []
@@ -1642,7 +1655,7 @@ Rectangle {
         Text {
             id: abcKey
             x: 20 * kb.sx
-            y: 412 * kb.sy
+            y: (412 - emojiPage.lift) * kb.sy
             height: 50 * kb.sy
             verticalAlignment: Text.AlignVCenter
             text: "ABC"
@@ -1658,7 +1671,7 @@ Rectangle {
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 416 * kb.sy
+            y: (416 - emojiPage.lift) * kb.sy
             spacing: 14 * kb.sx
             Repeater {
                 model: L.EMOJI.length
@@ -1682,7 +1695,7 @@ Rectangle {
 
         Icon {
             x: 550 * kb.sx
-            y: 422 * kb.sy
+            y: (422 - emojiPage.lift) * kb.sy
             name: "backspace"
             scaleFactor: kb.unit
             color: kb.textColor

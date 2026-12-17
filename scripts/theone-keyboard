@@ -6,7 +6,9 @@
 #     theone-keyboard keys standard | wide
 #     theone-keyboard swipe on | off
 #     theone-keyboard vibration on | off   (the system's vibration setting still applies)
-#     theone-keyboard languages en,de,fr   (the globe key switches between them)
+#     theone-keyboard compact on | off     (no strip below the keys; swipe space for languages)
+#     theone-keyboard emoji on | off       (show or hide the emoji key)
+#     theone-keyboard languages en,de,fr   (the globe key, or a swipe on space in compact, switches)
 #     theone-keyboard debug on | off     (log what the keyboard sees to the journal)
 set -u
 # dconf needs the session bus, which an SSH login doesn't set up.
@@ -96,6 +98,24 @@ vibration)
     *) echo "usage: theone-keyboard vibration on|off" >&2; exit 2 ;;
     esac
     ;;
+compact)
+    KEY=/apps/theone-keyboard/compact
+    case "${2:-}" in
+    on) dconf write "$KEY" true && echo "Compact layout: on" ;;
+    off) dconf write "$KEY" false && echo "Compact layout: off" ;;
+    "") [ "$(dconf read "$KEY" 2>/dev/null)" = true ] && echo on || echo off ;;
+    *) echo "usage: theone-keyboard compact on|off" >&2; exit 2 ;;
+    esac
+    ;;
+emoji)
+    KEY=/apps/theone-keyboard/emoji-key
+    case "${2:-}" in
+    on) dconf write "$KEY" true && echo "Emoji key: on" ;;
+    off) dconf write "$KEY" false && echo "Emoji key: off" ;;
+    "") [ "$(dconf read "$KEY" 2>/dev/null)" = false ] && echo off || echo on ;;
+    *) echo "usage: theone-keyboard emoji on|off" >&2; exit 2 ;;
+    esac
+    ;;
 languages)
     KEY=/apps/theone-keyboard/languages
     ALL="en de fr es it pt nl sv da nb fi"
@@ -123,7 +143,7 @@ debug)
     esac
     ;;
 *)
-    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|vibration [on|off]|languages [en,de,...]|debug [on|off]" >&2
+    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|vibration [on|off]|compact [on|off]|emoji [on|off]|languages [en,de,...]|debug [on|off]" >&2
     exit 2
     ;;
 esac
