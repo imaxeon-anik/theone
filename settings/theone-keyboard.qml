@@ -115,6 +115,12 @@ Page {
     }
 
     ConfigurationValue {
+        id: keyVibration
+        key: "/apps/theone-keyboard/key-vibration"
+        defaultValue: true
+    }
+
+    ConfigurationValue {
         id: languages
         key: "/apps/theone-keyboard/languages"
         defaultValue: "en"
@@ -231,6 +237,16 @@ Page {
                 automaticCheck: false
                 checked: swipe.value === true
                 onClicked: swipe.value = !checked
+            }
+
+            TextSwitch {
+                text: "Key vibration"
+                description: checked
+                             ? "A short vibration when you press a key, if touch-screen vibration is on in the phone's sound and feedback settings."
+                             : "The keyboard never vibrates, whatever the phone's own vibration setting."
+                automaticCheck: false
+                checked: keyVibration.value !== false
+                onClicked: keyVibration.value = !checked
             }
 
             SectionHeader { text: "Suggestions" }

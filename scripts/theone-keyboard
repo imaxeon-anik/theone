@@ -5,6 +5,7 @@
 #     theone-keyboard style classic | sailfish
 #     theone-keyboard keys standard | wide
 #     theone-keyboard swipe on | off
+#     theone-keyboard vibration on | off   (the system's vibration setting still applies)
 #     theone-keyboard languages en,de,fr   (the globe key switches between them)
 #     theone-keyboard debug on | off     (log what the keyboard sees to the journal)
 set -u
@@ -86,6 +87,15 @@ swipe)
     *) echo "usage: theone-keyboard swipe on|off" >&2; exit 2 ;;
     esac
     ;;
+vibration)
+    KEY=/apps/theone-keyboard/key-vibration
+    case "${2:-}" in
+    on) dconf write "$KEY" true && echo "Key vibration: on" ;;
+    off) dconf write "$KEY" false && echo "Key vibration: off" ;;
+    "") [ "$(dconf read "$KEY" 2>/dev/null)" = false ] && echo off || echo on ;;
+    *) echo "usage: theone-keyboard vibration on|off" >&2; exit 2 ;;
+    esac
+    ;;
 languages)
     KEY=/apps/theone-keyboard/languages
     ALL="en de fr es it pt nl sv da nb fi"
@@ -113,7 +123,7 @@ debug)
     esac
     ;;
 *)
-    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|languages [en,de,...]|debug [on|off]" >&2
+    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|vibration [on|off]|languages [en,de,...]|debug [on|off]" >&2
     exit 2
     ;;
 esac
