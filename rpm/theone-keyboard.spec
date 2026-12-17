@@ -45,9 +45,8 @@ AINote: Written with Claude Code (Anthropic) to the author's design; tested on a
 Screenshots:
  - https://github.com/imaxeon-anik/theone/raw/main/docs/classic.png
  - https://github.com/imaxeon-anik/theone/raw/main/docs/sailfish.png
- - https://github.com/imaxeon-anik/theone/raw/main/docs/typing.png
+ - https://github.com/imaxeon-anik/theone/raw/main/docs/compact.png
  - https://github.com/imaxeon-anik/theone/raw/main/docs/emoji.png
- - https://github.com/imaxeon-anik/theone/raw/main/docs/languages.png
  - https://github.com/imaxeon-anik/theone/raw/main/docs/settings.png
 Links:
   Homepage: https://github.com/imaxeon-anik/theone

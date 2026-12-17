@@ -11,8 +11,6 @@ the emoji are Google's Noto Emoji.
 | --- | --- |
 | ![theOne Classic: dark rounded keys with the suggestion bar](docs/classic.png) | ![Sailfish style: Silica-like key edges and the highlight colour over the ambience](docs/sailfish.png) |
 
-![Typing: the letter balloon, and the accent popup on a long press](docs/typing.png)
-
 - Solid rounded keys, magnified letter balloon while pressing
 - Shift: tap for one capital, double-tap for caps lock; automatic capitals at sentence start
 - Double space types ". "
@@ -44,8 +42,6 @@ the emoji are Google's Noto Emoji.
 
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.
-
-![The Paste chip with a preview of a copied link, and Cut and Copy after copying](docs/copy-paste.png)
 
 ![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
 
@@ -119,8 +115,6 @@ theOne keyboard → Languages**, or:
 ```bash
 theone-keyboard languages en,de,fr
 ```
-
-![German keyboard with a suggestion, and the globe key's language list](docs/languages.png)
 
 With two or more, a globe key appears below the keys and the emoji key moves next to
 `123`, as on iOS. Tap the globe for the next language, or hold it and slide to one. The
