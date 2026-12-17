@@ -51,7 +51,7 @@ fake-Maliit test harness.
 
 ![Compact layout: no strip below the keys, so the keyboard is shorter](docs/compact.png)
 
-![The settings page: style, key size, languages, swipe typing and learned words](docs/settings.png)
+![The settings page: style, key size, compact layout, emoji key, languages, swipe typing, key vibration and learned words](docs/settings.png)
 
 ## Build
 
@@ -124,8 +124,8 @@ theone-keyboard languages en,de,fr
 
 With two or more, a globe key appears below the keys and the emoji key moves next to
 `123`, as on iOS. Tap the globe for the next language, or hold it and slide to one. The
-space bar shows the language in use. In the compact layout there is no globe: swipe left or right
-on the space bar instead.
+space bar shows the language in use. In the compact layout there is no globe: swipe left
+or right on the space bar instead.
 
 Each language has the iPhone's layout for it: QWERTZ with ü, ö and ä for German, AZERTY
 with an apostrophe key for French, ñ for Spanish, å, ä and ö (or æ and ø) for the Nordic
