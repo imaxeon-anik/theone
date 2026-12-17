@@ -6,6 +6,7 @@
 #     theone-keyboard keys standard | wide
 #     theone-keyboard swipe on | off
 #     theone-keyboard vibration on | off   (the system's vibration setting still applies)
+#     theone-keyboard background 0-100 | auto   (Sailfish style: see-through .. solid)
 #     theone-keyboard compact on | off     (no strip below the keys; swipe space for languages)
 #     theone-keyboard emoji on | off       (show or hide the emoji key)
 #     theone-keyboard languages en,de,fr   (the globe key, or a swipe on space in compact, switches)
@@ -98,6 +99,18 @@ vibration)
     *) echo "usage: theone-keyboard vibration on|off" >&2; exit 2 ;;
     esac
     ;;
+background)
+    KEY=/apps/theone-keyboard/background
+    case "${2:-}" in
+    auto) dconf reset "$KEY" && echo "Background: default" ;;
+    "") v=$(dconf read "$KEY" 2>/dev/null); [ -z "$v" ] || [ "$v" -lt 0 ] && echo default || echo "$v" ;;
+    *)
+        case "$2" in *[!0-9]*) echo "usage: theone-keyboard background 0-100|auto" >&2; exit 2 ;; esac
+        [ "$2" -le 100 ] || { echo "usage: theone-keyboard background 0-100|auto" >&2; exit 2; }
+        dconf write "$KEY" "$2" && echo "Background: $2 (0 see-through, 100 solid)"
+        ;;
+    esac
+    ;;
 compact)
     KEY=/apps/theone-keyboard/compact
     case "${2:-}" in
@@ -143,7 +156,7 @@ debug)
     esac
     ;;
 *)
-    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|vibration [on|off]|compact [on|off]|emoji [on|off]|languages [en,de,...]|debug [on|off]" >&2
+    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|vibration [on|off]|background [0-100|auto]|compact [on|off]|emoji [on|off]|languages [en,de,...]|debug [on|off]" >&2
     exit 2
     ;;
 esac

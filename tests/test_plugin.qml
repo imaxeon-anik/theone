@@ -92,6 +92,15 @@ Item {
             check("Sailfish font switch off keeps Inter", kb.fontFamily !== "Sail Sans Test" && kb.fontFamily !== "",
                   kb.fontFamily)
             kb.storeLoader.item.themeFont = true
+            // Background: unset is the designed 82%; 0 is see-through (60%), 100 solid.
+            check("Sailfish background default 82%", Math.abs(kb.color.a - 0.82) < 0.01, kb.color.a)
+            kb.storeLoader.item.background = 100
+            check("Background 100 is solid, with stronger key glass", Math.abs(kb.color.a - 1) < 0.01 && kb.keyColor.a > 0.1,
+                  kb.color.a + " " + kb.keyColor.a)
+            kb.storeLoader.item.background = 0
+            check("Background 0 is see-through", Math.abs(kb.color.a - 0.6) < 0.01 && Math.abs(kb.keyColor.a - 0.06) < 0.01,
+                  kb.color.a + " " + kb.keyColor.a)
+            kb.storeLoader.item.background = -1
             // Wide keys: drawn bigger, but each key answers to exactly the same area.
             kb.storeLoader.item.ambience = "off"
             var q = keyFor(function (k) { return k.ch === "q" }), w = keyFor(function (k) { return k.ch === "w" })
@@ -239,6 +248,62 @@ Item {
             loader.item.syncContext(true)
             tapChar("x"); tapType("space")
             check("no correction inside glued tokens", text() === "abc1x ", JSON.stringify(text()))
+        },
+        function () {
+            // Address and search fields (the browser's): swipe works, with no suggestions.
+            MInputMethodQuick.contentType = Maliit.UrlContentType
+            clearText()
+            swipe("hello")
+            swipe("world")
+            check("swipe works in a URL / search field", text() === "hello world" && kb.bar.length === 0,
+                  JSON.stringify(text()) + " " + JSON.stringify(kb.bar))
+            clearText()
+            // Number and phone fields open the iOS-style number pad.
+            MInputMethodQuick.active = false
+            MInputMethodQuick.contentType = Maliit.NumberContentType
+            MInputMethodQuick.active = true
+        },
+        function () {
+            check("a number field opens the number pad", kb.page === "numpad"
+                    && keyFor(function (k) { return k.ch === "5" && k.sub === "JKL" }) !== null, kb.page)
+            Clipboard.text = ""
+            kb.previewClipboard = null
+            check("no strip on the number pad with nothing to paste", !kb.barVisible, kb.barVisible)
+            check("the number pad is compact height with no strip",
+                  kb.height === Math.round(420 * kb.sy) && keyFor(function (k) { return k.ch === "1" }).y === 9,
+                  kb.height)
+            kb.previewClipboard = "123"
+            check("the strip comes back with something to paste",
+                  kb.barVisible && kb.pasteChip && kb.height === Math.round(486 * kb.sy)
+                  && keyFor(function (k) { return k.ch === "1" }).y === 75, kb.height)
+            tapChar("7")
+            check("the paste chip stays while digits are typed", kb.pasteChip && kb.bar.length === 0, kb.pasteChip)
+            tapType("backspace")
+            kb.previewClipboard = null
+            tapChar("4"); tapChar("2"); tapChar("."); tapChar("5")
+            check("the number pad types digits and a point", text() === "42.5", JSON.stringify(text()))
+            var five = keyFor(function (k) { return k.ch === "5" })
+            press(five)
+            check("no letter balloon while a number pad key is held", kb.popupKey === null, kb.popupKey)
+            kb.endTouch(1, 0, 0, true)       // let go without typing
+            check(". holds , and - on the number pad", keyFor(function (k) { return k.ch === "." }).accents === ",-", "")
+            tapType("backspace")
+            check("backspace on the number pad", text() === "42.", JSON.stringify(text()))
+            tapType("mode")
+            check("ABC leaves the number pad", kb.page === "letters", kb.page)
+            check("letters are full height again", kb.height === Math.round((kb.compact ? 420 : 495) * kb.sy), kb.height)
+            clearText()
+            MInputMethodQuick.active = false
+            MInputMethodQuick.contentType = Maliit.PhoneNumberContentType
+            MInputMethodQuick.active = true
+        },
+        function () {
+            check("a phone field opens the phone pad with +", kb.page === "phonepad"
+                    && keyFor(function (k) { return k.ch === "+" && k.accents === "*#" }) !== null, kb.page)
+            MInputMethodQuick.active = false
+            MInputMethodQuick.contentType = Maliit.FreeTextContentType
+            MInputMethodQuick.active = true
+            clearText()
         },
         function () {
             // Emoji search: the search field takes the letters, the app gets only the emoji.

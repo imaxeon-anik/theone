@@ -115,6 +115,12 @@ Page {
     }
 
     ConfigurationValue {
+        id: background
+        key: "/apps/theone-keyboard/background"
+        defaultValue: -1
+    }
+
+    ConfigurationValue {
         id: compact
         key: "/apps/theone-keyboard/compact"
         defaultValue: false
@@ -200,6 +206,20 @@ Page {
                 automaticCheck: false
                 checked: themeFont.value !== false
                 onClicked: themeFont.value = !checked
+            }
+
+            Slider {
+                visible: String(ambience.value) === "silica"
+                width: parent.width
+                label: "Background"
+                minimumValue: 0
+                maximumValue: 100
+                stepSize: 5
+                // Unset: where the designed default sits (82%, or 72% in light ambiences).
+                value: Number(background.value) >= 0 ? Number(background.value)
+                     : (Theme.colorScheme === Theme.DarkOnLight ? 30 : 55)
+                valueText: value === 0 ? "See-through" : value === 100 ? "Solid" : Math.round(value) + "%"
+                onDownChanged: if (!down) background.value = Math.round(value)
             }
 
             ComboBox {

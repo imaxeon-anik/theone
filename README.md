@@ -27,6 +27,7 @@ the emoji are Google's Noto Emoji.
   `/apps/theone-keyboard/learned`)
 - No suggestions or autocorrect in password, URL, e-mail and number fields
 - Number (`123`), symbol (`#+=`) and emoji pages
+- An iOS-style number pad in number and phone fields (hold `.` for `,` and `-`, hold `+` for `*` `#`)
 - Emoji search: tap **Search Emoji** on the emoji page and type a word ("pizza", "heart")
 - Eleven languages, each with its own keys, suggestions, autocorrect, learned words
   and emoji search (see [Languages](#languages)); a globe key (or, in the compact layout, a
@@ -94,6 +95,9 @@ The Sailfish style keeps the iOS layout but draws it the Sailfish way: a hint of
 each key with Silica-like edges, the Sailfish font, and the ambience's highlight colour for
 what is active (the chosen suggestion, the return key, the pressed letter, menu picks).
 
+**Background** (Settings, Sailfish style only, or `theone-keyboard background 0-100|auto`):
+from see-through to solid, for more contrast over busy wallpapers.
+
 **Key size** (Settings, or `theone-keyboard keys standard|wide`): Wide draws every key a
 little bigger, with the gaps narrowed from 9 to 6 units. Touches still go to the nearest
 key, so the area each key responds to is the same in both sizes.
@@ -103,7 +107,7 @@ letter to letter without lifting it. theOne writes the most likely word and puts
 guesses in the suggestion bar; tap one to swap it in. The next swipe adds the space by
 itself, and backspace right after a swipe removes the whole word. A slide shorter than
 about one key still just moves to the neighbouring letter, so for two-letter words on
-neighbouring keys ("as", "we") tap instead. Swiping is off in password, URL, e-mail and
+neighbouring keys ("as", "we") tap instead. Swiping is off in password, e-mail and
 number fields.
 
 ## Languages

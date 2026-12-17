@@ -37,6 +37,7 @@ Item {
             predictions: !MInputMethodQuick.hiddenText
                          && MInputMethodQuick.contentType === Maliit.FreeTextContentType
                          && MInputMethodQuick.predictionEnabled !== false
+            urlField: !MInputMethodQuick.hiddenText && MInputMethodQuick.contentType === Maliit.UrlContentType
 
             onCommit: MInputMethodQuick.sendCommit(text, replaceStart, replaceLength)
             onBackspace: MInputMethodQuick.sendKey(Qt.Key_Backspace, 0, "\b", Maliit.KeyClick)
@@ -107,7 +108,8 @@ Item {
 
     function pageForContent() {
         var t = MInputMethodQuick.contentType
-        return (t === Maliit.NumberContentType || t === Maliit.PhoneNumberContentType) ? "numbers" : "letters"
+        return t === Maliit.NumberContentType ? "numpad"
+             : t === Maliit.PhoneNumberContentType ? "phonepad" : "letters"
     }
 
     Connections {

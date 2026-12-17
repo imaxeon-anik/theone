@@ -14,7 +14,9 @@ Rectangle {
     readonly property real sx: width / L.REF_W
     readonly property real sy: Math.min(sx, maxHeight / L.REF_H)
     readonly property real unit: Math.min(sx, sy)
-    height: Math.round((compact ? L.COMPACT_H : L.REF_H) * sy)
+    // The number pads are as tall as the compact layout, as on iOS, plus the strip when it shows.
+    readonly property bool padPage: page === "numpad" || page === "phonepad"
+    height: Math.round((padPage ? L.COMPACT_H + (padStrip ? L.BAND[0][0] : 0) : compact ? L.COMPACT_H : L.REF_H) * sy)
 
     // --- look -----------------------------------------------------------------------
     // Style: "off" is the iOS look as is (dark); "silica" draws the same keys the Sailfish
@@ -62,13 +64,20 @@ Rectangle {
         return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
     }
 
-    color: silica ? alpha(themeDimmer, light ? 0.72 : 0.82) : "#1f1f1f"
+    // Sailfish style background (Settings -> Background): 0 = see-through (60%), 100 = solid;
+    // unset, the designed 82% (72% in light ambiences). More solid also lifts the keys' glass.
+    readonly property real backgroundSetting: previewAmbience && previewAmbience.background !== undefined
+                                              ? previewAmbience.background
+                                              : store.item ? Number(store.item.background) : -1
+    readonly property real panelAlpha: backgroundSetting >= 0 && backgroundSetting <= 100
+                                       ? 0.6 + 0.4 * backgroundSetting / 100 : (light ? 0.72 : 0.82)
+    color: silica ? alpha(themeDimmer, panelAlpha) : "#1f1f1f"
     // An opaque version of the background, for things drawn on top (emoji icon details).
     readonly property color solidColor: silica ? mix(themeDimmer, themePrimary, 0.12) : color
     // Sailfish style: keys are a hint of glass with Silica-like edges (top and bottom
     // edges bright in the middle and fading to the corners, like Silica's Separator;
     // the sides faint). Function keys have no glass and dimmer edges and labels.
-    readonly property color keyColor: silica ? alpha(themePrimary, 0.06) : "#434343"
+    readonly property color keyColor: silica ? alpha(themePrimary, 0.06 + 0.06 * Math.max(0, (panelAlpha - 0.82) / 0.18)) : "#434343"
     readonly property color keyEdgeColor: alpha(themePrimary, light ? 0.45 : 0.55)
     readonly property color fnEdgeColor: alpha(themePrimary, light ? 0.26 : 0.32)
     readonly property color keySideColor: alpha(themePrimary, 0.08)
@@ -131,7 +140,7 @@ Rectangle {
     property var langMenuKey: null        // the globe key while its language list is open
     property int langMenuIndex: 0
 
-    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang, compact, showEmoji)
+    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang, compact, showEmoji, padStrip)
     property var pressedIndexes: []
     property var popupKey: null
     property var accentKey: null
@@ -157,14 +166,18 @@ Rectangle {
     property int barPressed: -1
     // The bar also shows where suggestions are off, when there is something to paste.
     readonly property bool barVisible: (predictions || clipboardText !== "" || hasSelection)
-                                       && page !== "emoji" && !emojiSearch
+                                       && page !== "emoji" && !emojiSearch && !padPage
+                                       || padStrip
+    // Number pads: the strip shows only while there is something to paste or a selection.
+    // It stays while digits are typed, so the pad does not jump.
+    readonly property bool padStrip: padPage && (clipboardText !== "" || hasSelection)
     // Paste chip: the clipboard's text, offered in the bar's left slot while no word is being
     // typed. On Sailfish the keyboard is where you paste. Hold it to clear the clipboard.
     property var previewClipboard: null   // desktop preview: the clipboard's text
     readonly property string clipboardText: previewClipboard !== null ? String(previewClipboard)
                                           : clipboard.item ? clipboard.item.text : ""
     readonly property bool pasteChip: clipboardText !== "" && page !== "emoji" && !emojiSearch
-                                      && word === "" && !brokenWord && !swiping && !hasSelection
+                                      && (padPage || (word === "" && !brokenWord && !swiping)) && !hasSelection
     // Edit bar: while the app has text selected, the bar is Cut | Copy | Paste, as in iOS's
     // edit menu. The plugin reports the selected text (empty when there is none).
     property string selectedText: ""
@@ -194,11 +207,13 @@ Rectangle {
     // The chip's one-line preview. None in password fields: a copied password would show.
     // Only the start is cleaned up, so a huge clipboard costs nothing.
     property bool hiddenText: false
+    // An address or search field (the browser's): no suggestions, but swipe typing works.
+    property bool urlField: false
     readonly property string clipPreview: hiddenText ? ""
                                         : clipboardText.slice(0, 200).replace(/\s+/g, " ").trim()
     readonly property color clearColor: silica ? ambienceColor : "#ff9f0a"
     // Swiping needs the word list, so not in password, URL, e-mail or number fields.
-    readonly property bool canSwipe: swipeEnabled && predictions && page === "letters" && !emojiSearch
+    readonly property bool canSwipe: swipeEnabled && (predictions || urlField) && page === "letters" && !emojiSearch
     property var swiped: null         // { text, items } the word a swipe just wrote, until it is finished
     property bool swiping: false
     readonly property real barHeight: L.BAND[0][0] * sy
@@ -273,7 +288,7 @@ Rectangle {
     }
 
     function updateBar() {
-        if (!predictions) {
+        if (!predictions || padPage) {
             bar = []
             return
         }
@@ -711,14 +726,14 @@ Rectangle {
                                        : fn ? kb.secondaryTextColor : kb.textColor
             color: k.bare ? "transparent"
                  : lit ? kb.accentColor
-                 : (down && k.type !== "char") ? kb.keyPressedColor
+                 : (down && (k.type !== "char" || k.pad)) ? kb.keyPressedColor
                  : tinted ? kb.returnTintColor
                  : fn ? "transparent"
                  : kb.keyColor
 
             Text {
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: (k.type === "char" ? -1.6 : k.type === "mode" ? -0.8 : 0) * kb.unit
+                anchors.verticalCenterOffset: (k.pad && k.row < 3 ? -9 : k.type === "char" ? -1.6 : k.type === "mode" ? -0.8 : 0) * kb.unit
                 anchors.horizontalCenterOffset: (k.type === "mode" ? 1 : k.type === "char" ? -1.5 : 0) * kb.unit
                 // Inter is a little wider than the iOS system font; narrow letters to match.
                 transform: Scale { origin.x: width / 2; xScale: k.type === "char" ? 0.92 : 1 }
@@ -735,6 +750,21 @@ Rectangle {
                 font.family: kb.fontFamily
                 font.weight: kb.silica ? Font.Light : Font.Normal
                 font.pixelSize: (k.type === "char" ? 30 : k.type === "space" ? 22 : 26) * kb.unit
+            }
+
+            // The letters under a digit on the number pad, as on a phone dial.
+            Text {
+                visible: !!k.sub && !kb.trackpad
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 9 * kb.unit
+                text: k.sub || ""
+                color: parent.ink
+                opacity: 0.85
+                font.family: kb.fontFamily
+                font.weight: Font.DemiBold
+                font.pixelSize: 13 * kb.unit
+                font.letterSpacing: 2 * kb.unit
             }
 
             Icon {
@@ -845,7 +875,7 @@ Rectangle {
     }
 
     function showPopupFor(k) {
-        popupKey = (k && k.type === "char") ? k : null
+        popupKey = (k && k.type === "char" && !k.pad) ? k : null   // no balloon on the number pad
     }
 
     function startTouch(id, px, py) {

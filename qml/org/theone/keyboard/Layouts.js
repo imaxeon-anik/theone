@@ -25,6 +25,12 @@ var SHIFT_X = 9, SHIFT_W = 70
 var BKSP_X = 538, BKSP_W = 71
 var ROW3_X = 100, ROW3_END = 517       // letters between shift and backspace
 
+// Number pad (number and phone fields): no strip above, five rows of iOS-shaped keys
+// (194 x 73, as on iPhone) in the compact height.
+var PAD_Y = [9, 91, 173, 255, 337], PAD_H = 73
+var PAD_BAND = [[0, 86.5], [86.5, 168.5], [168.5, 250.5], [250.5, 332.5], [332.5, COMPACT_H]]
+var PAD_LETTERS = { "2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO", "7": "PQRS", "8": "TUV", "9": "WXYZ" }
+
 var STRIP_ICON = { cx: 60, cy: 437.5, size: 39 }
 
 var ACCENTS = {
@@ -95,24 +101,30 @@ function finish(keys, lang) {
     for (var i = 0; i < keys.length; ++i) {
         var k = keys[i]
         k.index = i
-        if (k.row < 4) {
+        if (k.pad) {
+            k.y = PAD_Y[k.row] + (k.top || 0)
+            k.h = PAD_H
+        } else if (k.row < 4) {
             k.y = ROW_Y[k.row]
             k.h = ROW_H[k.row]
         } else {
             k.y = BAND[4][0]
             k.h = BAND[4][1] - BAND[4][0]
         }
-        k.accents = k.type === "char" ? accentsFor(k.ch, lang) : ""
+        if (k.accents === undefined)
+            k.accents = k.type === "char" ? accentsFor(k.ch, lang) : ""
     }
     return keys
 }
 
 // lang: a Languages.js code (default English); multi: more than one language is on;
 // compact: the compact layout; emoji: false hides the emoji key (default shown).
-function keysFor(page, lang, multi, compact, emoji) {
+function keysFor(page, lang, multi, compact, emoji, padStrip) {
     var keys
     compact = compact === true
     emoji = emoji !== false
+    if (page === "numpad" || page === "phonepad")
+        return finish(padKeys(page === "phonepad", padStrip === true ? BAND[0][0] : 0), lang)
     if (page === "numbers") {
         keys = charRow("1234567890".split(""), MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""], MARGIN, PITCH, KEY_W, 1))
@@ -139,9 +151,29 @@ function keysFor(page, lang, multi, compact, emoji) {
     return finish(keys, lang)
 }
 
-function bandOf(y) {
-    for (var r = 0; r < BAND.length; ++r)
-        if (y >= BAND[r][0] && y < BAND[r][1])
+// The iOS-style number pad: 1-9 in three columns, then the extra key, 0 and backspace,
+// and a row with ABC and return. phone: + (hold for * and #); else . (hold for , and -).
+// top: the strip above (paste / Cut | Copy), 0 when it is hidden.
+function padKeys(phone, top) {
+    var w = (REF_W - 2 * MARGIN - 2 * GAP) / 3, keys = []
+    for (var n = 1; n <= 9; ++n) {
+        var c = String(n)
+        keys.push({ type: "char", ch: c, sub: PAD_LETTERS[c] || "", x: MARGIN + ((n - 1) % 3) * (w + GAP),
+                    w: w, row: Math.floor((n - 1) / 3), pad: true, top: top, accents: "" })
+    }
+    keys.push({ type: "char", ch: phone ? "+" : ".", sub: "", x: MARGIN, w: w, row: 3, pad: true, top: top,
+                accents: phone ? "*#" : ",-" })
+    keys.push({ type: "char", ch: "0", sub: "", x: MARGIN + w + GAP, w: w, row: 3, pad: true, top: top, accents: "" })
+    keys.push({ type: "backspace", x: MARGIN + 2 * (w + GAP), w: w, row: 3, pad: true, top: top })
+    keys.push({ type: "mode", label: "ABC", target: "letters", x: MARGIN, w: w, row: 4, pad: true, top: top })
+    keys.push({ type: "return", x: MARGIN + w + GAP, w: 2 * w + GAP, row: 4, pad: true, top: top })
+    return keys
+}
+
+function bandOf(y, bands) {
+    bands = bands || BAND
+    for (var r = 0; r < bands.length; ++r)
+        if (y >= bands[r][0] && y < bands[r][1])
             return r
     return -1
 }
@@ -149,8 +181,9 @@ function bandOf(y) {
 // x, y in reference units. Returns the key object or null. Compact: the few units below
 // the bottom row belong to it.
 function hitTest(keys, x, y, compact) {
-    var row = bandOf(y)
-    if (compact && row === 4)
+    var pad = keys.length > 0 && keys[0].pad === true
+    var row = bandOf(pad ? y - (keys[0].top || 0) : y, pad ? PAD_BAND : BAND)
+    if (compact && row === 4 && !pad)
         row = 3
     if (row < 0)
         return null
@@ -166,7 +199,7 @@ function hitTest(keys, x, y, compact) {
         }
     }
     // The bottom strip only has the emoji (or globe) key on the left.
-    if (best && best.row === 4 && bestDist > 0)
+    if (best && best.row === 4 && bestDist > 0 && !pad)
         return null
     return best
 }

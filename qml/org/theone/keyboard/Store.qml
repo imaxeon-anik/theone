@@ -26,6 +26,12 @@ Item {
         key: "/apps/theone-keyboard/swipe"
         defaultValue: false
     }
+    property alias background: bgv.value   // Sailfish style background: 0 see-through .. 100 solid; -1 the default
+    ConfigurationValue {
+        id: bgv
+        key: "/apps/theone-keyboard/background"
+        defaultValue: -1
+    }
     property alias compact: cmp.value    // compact layout: no strip below the keys
     ConfigurationValue {
         id: cmp
