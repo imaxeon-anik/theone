@@ -34,7 +34,9 @@ the emoji are Google's Noto Emoji.
 - Optional Sailfish style that follows your ambience, and a Wide key size (see below)
 - Settings page: **Settings → System → theOne keyboard**
 - Optional swipe typing: slide across the letters to write a word (off by default)
-- No haptics, no voice input
+- Key vibration that follows the phone's touch-vibration setting, and can be turned off
+  for the keyboard alone (`theone-keyboard vibration on|off`)
+- No voice input
 
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.

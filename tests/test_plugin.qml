@@ -4,6 +4,7 @@
 import QtQuick 2.6
 import com.meego.maliitquick 1.0
 import Sailfish.Silica 1.0
+import QtFeedback 5.0
 
 Item {
     id: t
@@ -13,6 +14,7 @@ Item {
     Loader { id: loader; source: "../plugin/theone.qml" }
     readonly property var kb: loader.item ? loader.item.children[0].children[0] : null
     property int failures: 0
+    property int vibrations: 0   // the pulse count before holding backspace
     property int step: 0
 
     function check(name, ok, detail) {
@@ -328,6 +330,34 @@ Item {
             Clipboard.text = ""
             clearText()
         },
+        // Key vibration: one pulse per key press; none for the bar, backspace repeats, or
+        // with the setting off.
+        function () {
+            clearText()
+            var n = FeedbackLog.count
+            tapChar("a")
+            check("a key press vibrates once", FeedbackLog.count === n + 1, FeedbackLog.count - n)
+            n = FeedbackLog.count
+            tapBar(1)
+            check("the suggestion bar doesn't vibrate", FeedbackLog.count === n, FeedbackLog.count - n)
+            t.vibrations = FeedbackLog.count
+            var b = keyFor(function (k) { return k.type === "backspace" })
+            kb.startTouch(8, (b.x + b.w / 2) * kb.sx, (b.y + b.h / 2) * kb.sy)
+        },
+        function () {
+            // 600 ms of holding backspace: it repeats, but only the press vibrated.
+            var b = keyFor(function (k) { return k.type === "backspace" })
+            kb.endTouch(8, (b.x + b.w / 2) * kb.sx, (b.y + b.h / 2) * kb.sy, false)
+            check("holding backspace vibrates once, not on each repeat",
+                  FeedbackLog.count === t.vibrations + 1, FeedbackLog.count - t.vibrations)
+            kb.storeLoader.item.keyVibration = false
+            var n = FeedbackLog.count
+            tapChar("a")
+            check("no vibration with Key vibration off", FeedbackLog.count === n, FeedbackLog.count - n)
+            kb.storeLoader.item.keyVibration = true
+            clearText()
+        },
+
         // Edit bar: Cut | Copy | Paste while text is selected.
         function () {
             clearText()

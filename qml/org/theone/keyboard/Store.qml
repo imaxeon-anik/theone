@@ -26,6 +26,12 @@ Item {
         key: "/apps/theone-keyboard/swipe"
         defaultValue: false
     }
+    property alias keyVibration: kv.value  // a short vibration on key press (system setting permitting)
+    ConfigurationValue {
+        id: kv
+        key: "/apps/theone-keyboard/key-vibration"
+        defaultValue: true
+    }
     property alias debug: dbg.value      // log what the keyboard sees (theone-keyboard debug on)
     ConfigurationValue {
         id: dbg

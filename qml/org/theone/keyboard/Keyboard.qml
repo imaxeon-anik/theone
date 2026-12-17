@@ -36,6 +36,9 @@ Rectangle {
     // Swipe typing (Settings -> theOne keyboard -> Swipe typing). Off by default.
     readonly property bool swipeEnabled: previewAmbience && previewAmbience.swipe !== undefined ? previewAmbience.swipe
                                        : store.item ? store.item.swipe === true : false
+    // Key vibration (Settings -> theOne keyboard). On by default; the system's own
+    // touch-vibration setting still decides whether anything vibrates.
+    readonly property bool keyVibration: store.item ? store.item.keyVibration !== false : true
     readonly property bool themeLight: previewAmbience ? previewAmbience.light
                                      : sailfish.item ? sailfish.item.light : false
     readonly property bool light: silica && themeLight
@@ -868,6 +871,8 @@ Rectangle {
             refreshPressed()
             return
         }
+        if (!k.bare)
+            buzz()
         if (k.type === "char")
             showPopupFor(k)
         if (k.type === "shift") {
@@ -1126,6 +1131,20 @@ Rectangle {
     }
     readonly property string themeStatus: sailfish.status === Loader.Ready ? "loaded"
                                         : sailfish.status === Loader.Error ? "failed" : "loading"
+
+    // Key vibration (missing on the desktop preview).
+    Loader {
+        id: feedback
+        source: "Feedback.qml"
+        active: kb.keyVibration && kb.previewAmbience === null
+    }
+    // One short pulse as a key goes down: not for the strip's icons or the suggestion
+    // bar, not while a swipe moves on, not for backspace repeats. On the emoji page:
+    // emoji, ABC and backspace.
+    function buzz() {
+        if (feedback.item)
+            feedback.item.play()
+    }
 
     // The system clipboard (missing on the desktop preview).
     Loader {
@@ -1424,7 +1443,7 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: kb.typeText(modelData, true)
+                    onClicked: { kb.buzz(); kb.typeText(modelData, true) }
                 }
             }
             onModelChanged: positionViewAtBeginning()
@@ -1606,9 +1625,10 @@ Rectangle {
                     text: modelData
                     font.pixelSize: 40 * kb.unit
                 }
+                // On click, not press, so scrolling the grid doesn't vibrate.
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: kb.typeText(modelData)
+                    onClicked: { kb.buzz(); kb.typeText(modelData) }
                 }
             }
         }
@@ -1626,7 +1646,7 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 anchors.margins: -12 * kb.unit
-                onClicked: kb.page = "letters"
+                onClicked: { kb.buzz(); kb.page = "letters" }
             }
         }
 
@@ -1663,7 +1683,7 @@ Rectangle {
             MouseArea {
                 anchors.fill: parent
                 anchors.margins: -14 * kb.unit
-                onPressed: kb.doBackspace()
+                onPressed: { kb.buzz(); kb.doBackspace() }
             }
         }
     }
