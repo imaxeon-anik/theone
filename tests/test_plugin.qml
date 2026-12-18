@@ -53,6 +53,17 @@ Item {
         kb.moveTouch(8, x, menuRowY(i))
         kb.endTouch(8, x, menuRowY(i), false)
     }
+    // Slide from 123: touch it, slide onto the key pred picks (on the numbers page), let go.
+    // Returns whether the numbers page showed on touch.
+    function slide123(pred) {
+        var m = keyFor(function (k) { return k.type === "mode" && k.row === 3 })
+        kb.startTouch(9, (m.x + m.w / 2) * kb.sx, (m.y + m.h / 2) * kb.sy)
+        var shown = kb.page === "numbers"
+        var k = keyFor(pred)
+        kb.moveTouch(9, (k.x + k.w / 2) * kb.sx, (k.y + k.h / 2) * kb.sy)
+        kb.endTouch(9, (k.x + k.w / 2) * kb.sx, (k.y + k.h / 2) * kb.sy, false)
+        return shown
+    }
     function settingsUi() {
         var d = loader.item.data
         for (var i = 0; i < d.length; ++i) if (d[i].iface === "com.jolla.settings.ui") return d[i]
@@ -443,6 +454,9 @@ Item {
         // the 500 ms hold, so give the hold a whole extra step.
         function () {},
         function () {
+            // The test drives the hold itself rather than waiting for the 0.5 s timer: on a busy
+            // build machine a timer can still be pending when a later step checks it.
+            kb.armClear()        // what the hold timer does
             check("holding the chip arms clearing", kb.clearArmed, kb.clearArmed)
             var before = text()
             kb.endTouch(7, kb.width / 6, 30 * kb.sy, false)
@@ -793,6 +807,54 @@ Item {
             tap(keyFor(function (k) { return k.type === "emoji" }))
             check("a tap on the emoji key still opens the emoji page", kb.page === "emoji", kb.page)
             kb.page = "letters"
+            clearText()
+            // Slide from 123, as on iOS.
+            check("touching 123 shows the numbers at once", slide123(function (k) { return k.ch === "," })
+                  && text() === "," && kb.page === "letters", kb.page + " " + JSON.stringify(text()))
+            slide123(function (k) { return k.ch === "." })
+            check("sliding from 123 to . types it and comes back", text() === ",." && kb.page === "letters",
+                  kb.page + " " + JSON.stringify(text()))
+            slide123(function (k) { return k.type === "space" })
+            check("sliding from 123 to space types a space and comes back", text() === ",. " && kb.page === "letters",
+                  kb.page + " " + JSON.stringify(text()))
+            slide123(function (k) { return k.type === "backspace" })
+            check("sliding from 123 onto backspace types nothing, stays on the numbers",
+                  text() === ",. " && kb.page === "numbers", kb.page + " " + JSON.stringify(text()))
+            kb.page = "letters"
+            var m = keyFor(function (k) { return k.type === "mode" && k.row === 3 })
+            var mx = (m.x + m.w / 2) * kb.sx, my = (m.y + m.h / 2) * kb.sy
+            kb.startTouch(9, mx, my)
+            kb.moveTouch(9, mx + 6 * kb.sx, my)
+            kb.endTouch(9, mx + 6 * kb.sx, my, false)
+            check("a tap on 123 (with a wobble) stays on the numbers", kb.page === "numbers" && text() === ",. ", kb.page)
+            tapChar("?")
+            check("a separate tap on a symbol stays on the numbers", kb.page === "numbers" && text() === ",. ?", kb.page)
+            kb.page = "letters"
+            clearText()
+            // Compact, emoji key off: 123's hold menu waits 0.8 s. (The layout changes in its
+            // own step, before 123 is pressed.)
+            kb.storeLoader.item.compact = true
+            kb.storeLoader.item.emojiKey = false
+        },
+        function () {
+            var m = keyFor(function (k) { return k.type === "mode" && k.row === 3 })
+            kb.startTouch(9, (m.x + m.w / 2) * kb.sx, (m.y + m.h / 2) * kb.sy)
+        },
+        function () {
+            check("123 held about 0.6 s: no menu yet, its 0.8 s wait is on",
+                  kb.langMenuKey === null && kb.page === "numbers"
+                  && kb.slideMenuTimer.interval === 800 && kb.slideMenuTimer.pointId === 9,
+                  kb.langMenuKey + " " + kb.slideMenuTimer.interval)
+            kb.holdKey(9)        // what the 0.8 s timer does (it may still be pending on a busy machine)
+            check("123 held still: the Keyboard Settings… menu", kb.langMenuKey !== null
+                  && JSON.stringify(kb.menuItems) === '["settings"]', kb.langMenuKey)
+            var m = kb.langMenuKey
+            kb.endTouch(9, (m.x + m.w / 2) * kb.sx, (m.y + m.h / 2) * kb.sy, false)
+            check("letting go without picking stays on the numbers", kb.page === "numbers" && settingsOpened === 2,
+                  kb.page + " " + settingsOpened)
+            kb.page = "letters"
+            kb.storeLoader.item.compact = false
+            kb.storeLoader.item.emojiKey = true
             clearText()
         },
         function () {

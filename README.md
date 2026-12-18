@@ -26,7 +26,8 @@ the emoji are Google's Noto Emoji.
 - Learns your words and which word tends to follow which (kept in dconf at
   `/apps/theone-keyboard/learned`)
 - No suggestions or autocorrect in password, URL, e-mail and number fields
-- Number (`123`), symbol (`#+=`) and emoji pages
+- Number (`123`), symbol (`#+=`) and emoji pages; slide from `123` onto a symbol and let go to type
+  it and return to the letters, as on iOS
 - An iOS-style number pad in number and phone fields (hold `.` for `,` and `-`, hold `+` for `*` `#`)
 - Emoji search: tap **Search Emoji** on the emoji page and type a word ("pizza", "heart")
 - Eleven languages, each with its own keys, suggestions, autocorrect, learned words

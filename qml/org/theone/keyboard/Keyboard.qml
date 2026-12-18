@@ -168,6 +168,7 @@ Rectangle {
     signal cursorLine(int direction)  // trackpad: -1 up a line, 1 down
     signal openSettings()             // "Keyboard Settings…" in the hold menu
     property alias holdMenuPanel: langMenu   // for the tests
+    property alias slideMenuTimer: slideMenuTimer   // for the tests
     signal contextWanted()          // asks the plugin to call syncContext() with fresh text
 
     // --- suggestions ----------------------------------------------------------------
@@ -221,6 +222,7 @@ Rectangle {
     property bool editPaste: false
     readonly property bool editBar: hasSelection && page !== "emoji" && !emojiSearch
     property bool clearArmed: false       // the chip was held: letting go clears the clipboard
+    function armClear() { clearArmed = true }   // the chip held (the timer, or a test)
     // The chip's one-line preview. None in password fields: a copied password would show.
     // Only the start is cleaned up, so a huge clipboard costs nothing.
     property bool hiddenText: false
@@ -936,6 +938,22 @@ Rectangle {
             repeatTimer.interval = 450
             repeatTimer.restart()
         }
+        // Slide from 123, as on iOS: the numbers page shows at once; let go on a character
+        // to type it and come back to the letters. Its hold menu (where it has one) waits 0.8 s.
+        if (k.type === "mode" && k.row === 3 && !k.pad && page === "letters" && k.target === "numbers"
+                && !emojiSearch) {
+            var t0 = touches[id]
+            t0.mode = "slide123"
+            t0.origin = k
+            page = k.target
+            t0.key = keyAt(px, py)
+            if (opensMenu(k)) {
+                slideMenuTimer.pointId = id
+                slideMenuTimer.restart()
+            }
+            refreshPressed()
+            return
+        }
         holdTimer.pointId = id
         holdTimer.restart()
         refreshPressed()
@@ -966,6 +984,18 @@ Rectangle {
                                                      Math.floor((py - langMenu.y - langMenu.pad) / langMenu.rowH)))
             else if (langMenuKey.type !== "globe")
                 langMenuIndex = -1
+            return
+        }
+        if (t.mode === "slide123") {
+            var sk = keyAt(px, py)
+            var sxd = (px - t.startX) / sx, syd = (py - t.startY) / sy
+            if (slideMenuTimer.pointId === id && sxd * sxd + syd * syd > 0.25 * L.PITCH * L.PITCH)
+                slideMenuTimer.stop()          // moving: a slide, not a hold
+            if (sk !== t.key) {
+                t.key = sk
+                showPopupFor(sk)
+                refreshPressed()
+            }
             return
         }
         if (t.path) {
@@ -1016,6 +1046,8 @@ Rectangle {
         delete touches[id]
         if (holdTimer.pointId === id)
             holdTimer.stop()
+        if (slideMenuTimer.pointId === id)
+            slideMenuTimer.stop()
         if (!t)
             return
         if (t.mode === "swipe") {
@@ -1072,6 +1104,17 @@ Rectangle {
         } else if (t.mode === "trackpad") {
             trackpad = false
             setEdge(-1, -1, true)
+        } else if (t.mode === "slide123") {
+            // Let go on a character: type it, back to the letters. On space: a space (which
+            // goes back by itself). Anywhere else, 123 itself included: stay on the numbers.
+            var rk = cancelled ? null : keyAt(px, py)
+            showPopupFor(null)
+            if (rk && rk.type === "char") {
+                typeText(labelFor(rk))
+                page = "letters"
+            } else if (rk && rk.type === "space") {
+                typeSpace()
+            }
         } else if (!t.done && t.key && !cancelled) {
             var k = t.key
             if (k.type === "char") {
@@ -1135,6 +1178,7 @@ Rectangle {
         trail.clear()
         touches = ({})
         holdTimer.stop()
+        slideMenuTimer.stop()
         repeatTimer.stop()
         pasteHold.stop()
         clearArmed = false
@@ -1148,8 +1192,19 @@ Rectangle {
     // A finger has rested on its key: accents, the trackpad, or the language list.
     function holdKey(id) {
         var t = touches[id]
-        if (!t || t.done || !t.key)
+        if (t && t.mode === "slide123") {
+            // 123 held still for 0.8 s: its Keyboard Settings… menu, over the numbers page.
+            if (!t.done && opensMenu(t.origin)) {
+                t.mode = "langmenu"
+                langMenuKey = t.origin
+                langMenuIndex = -1
+                showPopupFor(null)
+                refreshPressed()
+            }
             return
+        }
+        if (!t || t.done || !t.key || t.mode !== "")
+            return            // already an accent list, trackpad, menu or swipe
         if (t.key.type === "char" && t.key.accents !== "") {
             t.mode = "accent"
             accentIndex = 0
@@ -1226,13 +1281,21 @@ Rectangle {
     Timer {
         id: pasteHold
         interval: 500
-        onTriggered: kb.clearArmed = true
+        onTriggered: kb.armClear()
     }
 
     Timer {
         id: holdTimer
         property var pointId: -1
         interval: 420
+        onTriggered: kb.holdKey(pointId)
+    }
+
+    // 123's hold menu waits longer than the other holds, so a hesitant slide from 123 still types.
+    Timer {
+        id: slideMenuTimer
+        property var pointId: -1
+        interval: 800
         onTriggered: kb.holdKey(pointId)
     }
 
