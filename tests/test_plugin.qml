@@ -45,7 +45,7 @@ Item {
     }
     function menuRowY(i) {
         var top = Math.min(menuKey.y, 392), n = kb.menuItems.length
-        var rowH = Math.min(50, (top - 12) / n) * kb.sy, pad = 6 * kb.unit
+        var rowH = Math.min(kb.silica ? 56 : 50, (top - 12) / n) * kb.sy, pad = kb.silica ? 0 : 6 * kb.unit
         return top * kb.sy - (n * rowH + 2 * pad) + pad + (i + 0.5) * rowH
     }
     function chooseMenu(i) {
@@ -365,6 +365,14 @@ Item {
         function () {
             check("a phone field opens the phone pad with +", kb.page === "phonepad"
                     && keyFor(function (k) { return k.ch === "+" && k.accents === "*#" }) !== null, kb.page)
+            var plus = keyFor(function (k) { return k.ch === "+" })
+            check("the phone pad's + reads +*# and has no box, nor does backspace, as on iOS",
+                  plus.label === "+*#" && plus.plain === true
+                  && keyFor(function (k) { return k.type === "backspace" }).plain === true
+                  && !keyFor(function (k) { return k.ch === "0" }).plain, JSON.stringify(plus))
+            tapChar("+")
+            check("tapping +*# types +", text() === "+", JSON.stringify(text()))
+            clearText()
             MInputMethodQuick.active = false
             MInputMethodQuick.contentType = Maliit.FreeTextContentType
             MInputMethodQuick.active = true
@@ -727,6 +735,16 @@ Item {
             check("sliding above the menu keeps the highlight", kb.langMenuIndex === 2, kb.langMenuIndex)
             kb.endTouch(8, gx, menuRowY(-3), false)
             check("choosing a language in the menu still switches", kb.language === "de" && settingsOpened === 1, kb.language)
+            // Sailfish style: the same menu as a full-width panel.
+            kb.storeLoader.item.ambience = "silica"
+            kb.setLanguage("en")
+            holdMenu("globe")
+            check("Sailfish style: the hold menu is a full-width panel", kb.langMenuKey !== null
+                  && kb.holdMenuPanel.x === 0 && kb.holdMenuPanel.width === kb.width && kb.holdMenuPanel.radius === 0
+                  && kb.langMenuIndex === 1, kb.holdMenuPanel.x + " " + kb.holdMenuPanel.width + " " + kb.langMenuIndex)
+            chooseMenu(2)
+            check("Sailfish style: choosing a language still switches", kb.language === "de" && settingsOpened === 1, kb.language)
+            kb.storeLoader.item.ambience = "off"
             kb.storeLoader.item.languages = "en"
             holdMenu("emoji")
         },

@@ -167,6 +167,7 @@ Rectangle {
     signal cursorStep(int direction)
     signal cursorLine(int direction)  // trackpad: -1 up a line, 1 down
     signal openSettings()             // "Keyboard Settings…" in the hold menu
+    property alias holdMenuPanel: langMenu   // for the tests
     signal contextWanted()          // asks the plugin to call syncContext() with fresh text
 
     // --- suggestions ----------------------------------------------------------------
@@ -741,6 +742,7 @@ Rectangle {
             readonly property color ink: lit ? kb.accentTextColor : tinted ? kb.accentColor
                                        : fn ? kb.secondaryTextColor : kb.textColor
             color: k.bare ? "transparent"
+                 : k.plain ? (down ? kb.keyPressedColor : "transparent")   // number pad: no box until pressed
                  : lit ? kb.accentColor
                  : (down && (k.type !== "char" || k.pad)) ? kb.keyPressedColor
                  : tinted ? kb.returnTintColor
@@ -754,7 +756,7 @@ Rectangle {
                 // Inter is a little wider than the iOS system font; narrow letters to match.
                 transform: Scale { origin.x: width / 2; xScale: k.type === "char" ? 0.92 : 1 }
                 visible: !kb.trackpad
-                text: k.type === "char" ? kb.labelFor(k)
+                text: k.type === "char" ? (k.label || kb.labelFor(k))
                     : k.type === "mode" ? k.label
                     : (k.type === "return" && kb.emojiSearch) ? "Done"
                     : (k.type === "return" && kb.actionLabel !== "") ? kb.actionLabel
@@ -848,7 +850,7 @@ Rectangle {
             var r = 10 * kb.unit
             for (var i = 0; i < kb.keys.length; i++) {
                 var k = kb.keys[i]
-                if (k.bare)
+                if (k.bare || k.plain)
                     continue
                 var ret = k.type === "return"
                 if (ret && kb.actionHighlighted)
@@ -1650,39 +1652,56 @@ Rectangle {
     }
 
     // The hold menu (globe, or emoji / 123 where there is no globe): slide up to an item
-    // and let go. It sits above the key that opened it.
+    // and let go. It sits above the key that opened it. Classic: the iOS box. Sailfish style:
+    // a full-width panel like Silica's menus, centred rows, a band highlight and a separator.
     Rectangle {
         id: langMenu
         readonly property real keyTop: kb.langMenuKey ? Math.min(kb.langMenuKey.y, L.BAND[4][0]) : L.BAND[4][0]
-        readonly property real pad: 6 * kb.unit
-        readonly property real rowH: Math.min(50, (keyTop - 12) / Math.max(1, kb.menuItems.length)) * kb.sy
+        readonly property real pad: kb.silica ? 0 : 6 * kb.unit
+        readonly property real rowH: Math.min(kb.silica ? 56 : 50, (keyTop - 12) / Math.max(1, kb.menuItems.length)) * kb.sy
         visible: kb.langMenuKey !== null
-        x: (kb.langMenuKey ? Math.min(Math.max(9, kb.langMenuKey.x), L.REF_W - 9 - 260) : 9) * kb.sx
-        width: 260 * kb.sx
+        x: kb.silica ? 0 : (kb.langMenuKey ? Math.min(Math.max(9, kb.langMenuKey.x), L.REF_W - 9 - 260) : 9) * kb.sx
+        width: kb.silica ? kb.width : 260 * kb.sx
         height: kb.menuItems.length * rowH + 2 * pad
         y: keyTop * kb.sy - height
-        radius: 10 * kb.unit
-        color: kb.popupColor
+        radius: kb.silica ? 0 : 10 * kb.unit
+        color: kb.silica ? kb.alpha(kb.themeDimmer, 0.97) : kb.popupColor
         border.color: kb.popupBorderColor
-        border.width: kb.silica ? kb.edgeWidth : 1
+        border.width: kb.silica ? 0 : 1
 
         Repeater {
             model: kb.menuItems
             delegate: Rectangle {
+                readonly property bool picked: index === kb.langMenuIndex
                 x: langMenu.pad
                 y: langMenu.pad + index * langMenu.rowH
                 width: langMenu.width - 2 * langMenu.pad
                 height: langMenu.rowH
-                radius: 8 * kb.unit
-                color: index === kb.langMenuIndex ? kb.menuPickColor : "transparent"
+                radius: kb.silica ? 0 : 8 * kb.unit
+                color: !picked ? "transparent" : kb.silica ? kb.alpha(kb.ambienceColor, 0.28) : kb.menuPickColor
                 Text {
-                    x: 14 * kb.unit
+                    x: kb.silica ? (parent.width - width) / 2 : 14 * kb.unit
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData === "settings" ? "Keyboard Settings…" : G.get(modelData).name
-                    color: index === kb.langMenuIndex ? kb.menuPickTextColor : kb.textColor
+                    color: picked ? kb.menuPickTextColor : kb.textColor
                     font.family: kb.fontFamily
-                    font.weight: !kb.silica ? Font.Normal : index === kb.langMenuIndex ? Font.DemiBold : Font.Light
+                    font.weight: !kb.silica ? Font.Normal : picked ? Font.DemiBold : Font.Light
                     font.pixelSize: 24 * kb.unit
+                }
+                // Silica's Separator: a thin line under Keyboard Settings…, fading at both ends.
+                // (Qt 5.6 has no horizontal gradients: a vertical one, turned on its side.)
+                Rectangle {
+                    visible: kb.silica && modelData === "settings" && kb.menuItems.length > 1
+                    width: Math.max(1, Math.round(kb.unit))
+                    height: parent.width - 40 * kb.sx
+                    x: (parent.width - width) / 2
+                    y: parent.height - height / 2 - width / 2
+                    rotation: 90
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 0.5; color: kb.alpha(kb.ambienceColor, 0.6) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
                 }
             }
         }

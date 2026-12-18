@@ -161,10 +161,12 @@ function padKeys(phone, top) {
         keys.push({ type: "char", ch: c, sub: PAD_LETTERS[c] || "", x: MARGIN + ((n - 1) % 3) * (w + GAP),
                     w: w, row: Math.floor((n - 1) / 3), pad: true, top: top, accents: "" })
     }
-    keys.push({ type: "char", ch: phone ? "+" : ".", sub: "", x: MARGIN, w: w, row: 3, pad: true, top: top,
-                accents: phone ? "*#" : ",-" })
+    // As on iOS, the key left of 0 and backspace have no box (plain); the phone pad's
+    // reads +*# (tap +, hold for * and #).
+    keys.push({ type: "char", ch: phone ? "+" : ".", label: phone ? "+*#" : "", sub: "", x: MARGIN, w: w, row: 3,
+                pad: true, top: top, plain: true, accents: phone ? "*#" : ",-" })
     keys.push({ type: "char", ch: "0", sub: "", x: MARGIN + w + GAP, w: w, row: 3, pad: true, top: top, accents: "" })
-    keys.push({ type: "backspace", x: MARGIN + 2 * (w + GAP), w: w, row: 3, pad: true, top: top })
+    keys.push({ type: "backspace", x: MARGIN + 2 * (w + GAP), w: w, row: 3, pad: true, top: top, plain: true })
     keys.push({ type: "mode", label: "ABC", target: "letters", x: MARGIN, w: w, row: 4, pad: true, top: top })
     keys.push({ type: "return", x: MARGIN + w + GAP, w: 2 * w + GAP, row: 4, pad: true, top: top })
     return keys
