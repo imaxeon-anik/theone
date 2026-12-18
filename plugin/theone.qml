@@ -3,6 +3,7 @@
 // org.theone.keyboard QML module under /usr/share/maliit/plugins.
 import QtQuick 2.6
 import com.meego.maliitquick 1.0
+import Nemo.DBus 2.0
 import org.theone.keyboard 1.0
 
 Item {
@@ -44,6 +45,10 @@ Item {
             onActionKey: MInputMethodQuick.activateActionKey()
             onCursorStep: MInputMethodQuick.sendKey(direction < 0 ? Qt.Key_Left : Qt.Key_Right,
                                                     0, "", Maliit.KeyClick)
+            onOpenSettings: {
+                MInputMethodQuick.userHide()
+                settingsUi.call("showPage", ["system_settings/system/theone_keyboard"])
+            }
             onCursorLine: MInputMethodQuick.sendKey(direction < 0 ? Qt.Key_Up : Qt.Key_Down,
                                                     0, "", Maliit.KeyClick)
             onContextWanted: root.syncContext(true)
@@ -174,4 +179,12 @@ Item {
     onWidthChanged: updateRegion()
     onHeightChanged: updateRegion()
     Component.onCompleted: updateRegion()
+
+    // Sailfish Settings, to open the keyboard's page (hold the globe or emoji key).
+    DBusInterface {
+        id: settingsUi
+        service: "com.jolla.settings"
+        path: "/com/jolla/settings/ui"
+        iface: "com.jolla.settings.ui"
+    }
 }

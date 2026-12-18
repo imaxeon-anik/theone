@@ -137,8 +137,22 @@ Rectangle {
     readonly property bool multiLang: languages.length > 1
     property string language: "en"
     onLanguagesChanged: if (languages.indexOf(language) < 0) setLanguage(languages[0])
-    property var langMenuKey: null        // the globe key while its language list is open
-    property int langMenuIndex: 0
+    property var langMenuKey: null        // the key whose hold menu is open (globe, emoji or 123)
+    property int langMenuIndex: 0         // 0: Keyboard Settings…, then the languages; -1: none
+    // The hold menu, as on iOS: "Keyboard Settings…" on top; the globe's adds the languages.
+    readonly property var menuItems: ["settings"].concat(langMenuKey && langMenuKey.type === "globe" ? languages : [])
+    // The key that opens it: the globe, or where there is none (compact, one language) the
+    // emoji key, or with that hidden too, 123. Those two show only Keyboard Settings….
+    function opensMenu(k) {
+        if (!k || emojiSearch)
+            return false
+        if (k.type === "globe")
+            return true
+        var has = function (ty) { return keys.some(function (x) { return x.type === ty }) }
+        if (k.type === "emoji")
+            return !has("globe")
+        return k.type === "mode" && k.row === 3 && !k.pad && !has("globe") && !has("emoji")
+    }
 
     readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang, compact, showEmoji, padStrip)
     property var pressedIndexes: []
@@ -152,6 +166,7 @@ Rectangle {
     signal actionKey()
     signal cursorStep(int direction)
     signal cursorLine(int direction)  // trackpad: -1 up a line, 1 down
+    signal openSettings()             // "Keyboard Settings…" in the hold menu
     signal contextWanted()          // asks the plugin to call syncContext() with fresh text
 
     // --- suggestions ----------------------------------------------------------------
@@ -941,10 +956,14 @@ Rectangle {
             return
         }
         if (t.mode === "langmenu") {
-            // Slide up the list; below it the highlight stays where it is.
-            if (py < langMenu.y + langMenu.height)
-                langMenuIndex = Math.max(0, Math.min(languages.length - 1,
+            // Slide up the list; above or below it the highlight stays where it is, so
+            // overshooting the top does not land on Keyboard Settings….
+            // On the emoji / 123 menu, off the menu means nothing: letting go does the key's own action.
+            if (py >= langMenu.y && py < langMenu.y + langMenu.height)
+                langMenuIndex = Math.max(0, Math.min(menuItems.length - 1,
                                                      Math.floor((py - langMenu.y - langMenu.pad) / langMenu.rowH)))
+            else if (langMenuKey.type !== "globe")
+                langMenuIndex = -1
             return
         }
         if (t.path) {
@@ -1031,9 +1050,23 @@ Rectangle {
                 typeText(accentKey.accents[accentIndex])
             accentKey = null
         } else if (t.mode === "langmenu") {
+            var mk = langMenuKey
+            var item = langMenuIndex >= 0 ? menuItems[langMenuIndex] : ""
             langMenuKey = null
-            if (!cancelled)
-                setLanguage(languages[langMenuIndex])
+            if (cancelled) {
+            } else if (item === "settings") {
+                openSettings()
+            } else if (item !== "") {
+                if (item !== language)
+                    setLanguage(item)
+            } else if (mk.type === "emoji") {
+                // Held, but nothing chosen: the key's own action.
+                if (emojiSearch)
+                    endEmojiSearch("emoji")
+                page = "emoji"
+            } else if (mk.type === "mode") {
+                page = mk.target
+            }
         } else if (t.mode === "trackpad") {
             trackpad = false
             setEdge(-1, -1, true)
@@ -1122,10 +1155,12 @@ Rectangle {
             showPopupFor(null)
         } else if (t.key.type === "space") {
             enterTrackpad(id)
-        } else if (t.key.type === "globe") {
+        } else if (opensMenu(t.key)) {
             t.mode = "langmenu"
-            langMenuIndex = Math.max(0, languages.indexOf(language))
             langMenuKey = t.key
+            // The globe starts on the language in use; emoji and 123 on nothing.
+            langMenuIndex = t.key.type === "globe" ? Math.max(0, menuItems.indexOf(language)) : -1
+            refreshPressed()
         }
     }
 
@@ -1614,23 +1649,25 @@ Rectangle {
         }
     }
 
-    // The globe key's language list (long press): slide up to a language and let go.
+    // The hold menu (globe, or emoji / 123 where there is no globe): slide up to an item
+    // and let go. It sits above the key that opened it.
     Rectangle {
         id: langMenu
+        readonly property real keyTop: kb.langMenuKey ? Math.min(kb.langMenuKey.y, L.BAND[4][0]) : L.BAND[4][0]
         readonly property real pad: 6 * kb.unit
-        readonly property real rowH: Math.min(50, (L.BAND[4][0] - 12) / Math.max(1, kb.languages.length)) * kb.sy
+        readonly property real rowH: Math.min(50, (keyTop - 12) / Math.max(1, kb.menuItems.length)) * kb.sy
         visible: kb.langMenuKey !== null
-        x: 9 * kb.sx
-        width: 230 * kb.sx
-        height: kb.languages.length * rowH + 2 * pad
-        y: L.BAND[4][0] * kb.sy - height
+        x: (kb.langMenuKey ? Math.min(Math.max(9, kb.langMenuKey.x), L.REF_W - 9 - 260) : 9) * kb.sx
+        width: 260 * kb.sx
+        height: kb.menuItems.length * rowH + 2 * pad
+        y: keyTop * kb.sy - height
         radius: 10 * kb.unit
         color: kb.popupColor
         border.color: kb.popupBorderColor
         border.width: kb.silica ? kb.edgeWidth : 1
 
         Repeater {
-            model: kb.languages
+            model: kb.menuItems
             delegate: Rectangle {
                 x: langMenu.pad
                 y: langMenu.pad + index * langMenu.rowH
@@ -1641,7 +1678,7 @@ Rectangle {
                 Text {
                     x: 14 * kb.unit
                     anchors.verticalCenter: parent.verticalCenter
-                    text: G.get(modelData).name
+                    text: modelData === "settings" ? "Keyboard Settings…" : G.get(modelData).name
                     color: index === kb.langMenuIndex ? kb.menuPickTextColor : kb.textColor
                     font.family: kb.fontFamily
                     font.weight: !kb.silica ? Font.Normal : index === kb.langMenuIndex ? Font.DemiBold : Font.Light

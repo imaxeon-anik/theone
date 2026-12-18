@@ -18,6 +18,7 @@ Item {
     property int cursorSteps: 0  // trackpad cursor moves, counted from kb.cursorStep (right +1, left -1)
     property int linesUp: 0      // trackpad line moves, counted from kb.cursorLine
     property int linesDown: 0
+    property int settingsOpened: 0  // kb.openSettings
     property int step: 0
 
     function check(name, ok, detail) {
@@ -35,6 +36,28 @@ Item {
         kb.endTouch(id || 1, (k.x + k.w / 2) * kb.sx, (k.y + k.h / 2) * kb.sy, false)
     }
     function tap(k) { press(k); release(k) }
+    // The hold menu: the key that opens it, and the y of its row i (the menu sits above the key).
+    property var menuKey: null
+    function holdMenu(ty) {
+        menuKey = keyFor(function (k) { return k.type === ty && (ty !== "mode" || k.row === 3) })
+        press(menuKey, 8)
+        kb.holdKey(8)        // what the hold timer does (it can lose the race with this test's timer)
+    }
+    function menuRowY(i) {
+        var top = Math.min(menuKey.y, 392), n = kb.menuItems.length
+        var rowH = Math.min(50, (top - 12) / n) * kb.sy, pad = 6 * kb.unit
+        return top * kb.sy - (n * rowH + 2 * pad) + pad + (i + 0.5) * rowH
+    }
+    function chooseMenu(i) {
+        var x = (menuKey.x + menuKey.w / 2) * kb.sx
+        kb.moveTouch(8, x, menuRowY(i))
+        kb.endTouch(8, x, menuRowY(i), false)
+    }
+    function settingsUi() {
+        var d = loader.item.data
+        for (var i = 0; i < d.length; ++i) if (d[i].iface === "com.jolla.settings.ui") return d[i]
+        return null
+    }
     // Trackpad, up and down: hold space (a later step checks it).
     property real tpX: 0
     property real tpY: 0
@@ -622,11 +645,11 @@ Item {
             kb.holdKey(5)        // what the hold timer does (it can lose the race with this test's timer)
         },
         function () {
-            check("holding the globe key lists the languages", kb.langMenuKey !== null && kb.langMenuIndex === 1,
+            check("holding the globe key lists the languages", kb.langMenuKey !== null && kb.langMenuIndex === 2,
                   kb.langMenuIndex)
-            // Slide up to the first row (English) and let go.
-            var rowH = 50 * kb.sy, pad = 6 * kb.unit, h = 2 * rowH + 2 * pad
-            var y = 392 * kb.sy - h + pad + rowH / 2
+            // Slide up to English (Keyboard Settings… is the first row) and let go.
+            var rowH = 50 * kb.sy, pad = 6 * kb.unit, h = 3 * rowH + 2 * pad
+            var y = 392 * kb.sy - h + pad + 1.5 * rowH
             kb.moveTouch(5, 60 * kb.sx, y)
             kb.endTouch(5, 60 * kb.sx, y, false)
             check("picking English from the list", kb.language === "en" && kb.langMenuKey === null
@@ -675,6 +698,83 @@ Item {
             check("emoji key off, one language: nothing below the keys",
                   keyFor(function (k) { return k.row === 4 }) === null, "")
             st.emojiKey = true
+            clearText()
+            // Hold menu: two languages, standard layout: the globe.
+            st.languages = "en,de"
+            settingsOpened = 0
+            holdMenu("globe")
+        },
+        function () {},
+        function () {
+            check("holding the globe: Keyboard Settings… on top, then the languages",
+                  kb.langMenuKey !== null && JSON.stringify(kb.menuItems) === '["settings","en","de"]'
+                  && kb.langMenuIndex === 1, JSON.stringify(kb.menuItems) + " " + kb.langMenuIndex)
+            chooseMenu(0)
+            check("choosing Keyboard Settings… opens the settings, keeps the language",
+                  settingsOpened === 1 && kb.language === "en" && kb.langMenuKey === null, settingsOpened + " " + kb.language)
+            var ui = settingsUi()
+            check("the plugin hides the keyboard and opens the theOne settings page",
+                  ui && ui.calls.length === 1 && ui.calls[0].indexOf("showPage") >= 0
+                  && ui.calls[0].indexOf("system_settings/system/theone_keyboard") >= 0
+                  && MInputMethodQuick.log.indexOf("userHide") >= 0, ui ? JSON.stringify(ui.calls) : "no interface")
+            holdMenu("globe")
+        },
+        function () {},
+        function () {
+            var gx = (menuKey.x + menuKey.w / 2) * kb.sx
+            kb.moveTouch(8, gx, menuRowY(2))
+            kb.moveTouch(8, gx, menuRowY(-3))       // overshoot above the menu
+            check("sliding above the menu keeps the highlight", kb.langMenuIndex === 2, kb.langMenuIndex)
+            kb.endTouch(8, gx, menuRowY(-3), false)
+            check("choosing a language in the menu still switches", kb.language === "de" && settingsOpened === 1, kb.language)
+            kb.storeLoader.item.languages = "en"
+            holdMenu("emoji")
+        },
+        function () {},
+        function () {
+            check("one language: holding the emoji key shows only Keyboard Settings…, nothing picked",
+                  kb.langMenuKey !== null && JSON.stringify(kb.menuItems) === '["settings"]' && kb.langMenuIndex === -1,
+                  JSON.stringify(kb.menuItems) + " " + kb.langMenuIndex)
+            chooseMenu(0)
+            check("one language: sliding onto it and letting go opens the settings", settingsOpened === 2 && kb.page === "letters", settingsOpened + " " + kb.page)
+            kb.storeLoader.item.languages = "en,de"
+            kb.storeLoader.item.compact = true
+            holdMenu("emoji")
+        },
+        function () {},
+        function () {
+            check("compact: holding the emoji key shows only Keyboard Settings…, no languages",
+                  kb.langMenuKey !== null && JSON.stringify(kb.menuItems) === '["settings"]' && kb.langMenuIndex === -1,
+                  JSON.stringify(kb.menuItems))
+            release(menuKey, 8)
+            check("a slow tap on the emoji key opens the emoji page", kb.page === "emoji" && settingsOpened === 2,
+                  kb.page + " " + settingsOpened)
+            kb.page = "letters"
+            kb.storeLoader.item.emojiKey = false
+            holdMenu("mode")
+        },
+        function () {},
+        function () {
+            check("compact, emoji key off: holding 123 shows only Keyboard Settings…",
+                  kb.langMenuKey !== null && JSON.stringify(kb.menuItems) === '["settings"]', JSON.stringify(kb.menuItems))
+            var mx = (menuKey.x + menuKey.w / 2) * kb.sx
+            kb.moveTouch(8, mx, menuRowY(0))
+            kb.moveTouch(8, mx, (menuKey.y + menuKey.h / 2) * kb.sy)   // and back off the menu
+            kb.endTouch(8, mx, (menuKey.y + menuKey.h / 2) * kb.sy, false)
+            check("sliding off the menu again: letting go opens the numbers", kb.page === "numbers" && settingsOpened === 2,
+                  kb.page + " " + settingsOpened)
+            kb.page = "letters"
+            tap(menuKey)
+            check("a tap on 123 still opens the numbers", kb.page === "numbers", kb.page)
+            tap(keyFor(function (k) { return k.type === "mode" && k.row === 3 }))
+            var st = kb.storeLoader.item
+            st.emojiKey = true
+            st.compact = false
+            st.languages = "en"
+            kb.language = "en"
+            tap(keyFor(function (k) { return k.type === "emoji" }))
+            check("a tap on the emoji key still opens the emoji page", kb.page === "emoji", kb.page)
+            kb.page = "letters"
             clearText()
         },
         function () {
@@ -728,6 +828,7 @@ Item {
         ignoreUnknownSignals: true
         onCursorStep: t.cursorSteps += direction
         onCursorLine: if (direction < 0) t.linesUp++; else t.linesDown++
+        onOpenSettings: t.settingsOpened++
     }
 
     Timer {

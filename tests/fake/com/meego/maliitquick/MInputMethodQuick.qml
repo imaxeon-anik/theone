@@ -39,6 +39,7 @@ QtObject {
         cursorPosition = a + text.length
         log.push("commit:" + JSON.stringify(text))
     }
+    function userHide() { log.push("userHide") }
     function sendKey(key, mods, text, type) {
         if (key === Qt.Key_Backspace && hasSel()) {
             dropSel("")

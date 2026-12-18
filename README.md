@@ -34,7 +34,8 @@ the emoji are Google's Noto Emoji.
   swipe on the space bar) switches between the ones you turn on. With one language, as in
   the pictures above, there is no globe key
 - Optional Sailfish style that follows your ambience, and a Wide key size (see below)
-- Settings page: **Settings → System → theOne keyboard**
+- Settings page: **Settings → System → theOne keyboard**, or hold the globe (where there is
+  none, the emoji key or `123`) and choose **Keyboard Settings…**, as on iOS
 - Optional swipe typing: slide across the letters to write a word (off by default)
 - Compact layout: no strip below the keys, so the keyboard is shorter; swipe left or
   right on the space bar to switch language (`theone-keyboard compact on|off`)
