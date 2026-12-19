@@ -9,6 +9,9 @@
 #     theone-keyboard background 0-100 | auto   (Sailfish style: see-through .. solid)
 #     theone-keyboard compact on | off     (no strip below the keys; swipe space for languages)
 #     theone-keyboard emoji on | off       (show or hide the emoji key)
+#     theone-keyboard autocorrect on | off (fix typos on space / punctuation; suggestions stay)
+#     theone-keyboard customkeys on | off  (your own keys instead of the suggestion bar)
+#     theone-keyboard customkeys-keys ',.?!-/'   (up to 6 single characters)
 #     theone-keyboard languages en,de,fr   (the globe key, or a swipe on space in compact, switches)
 #     theone-keyboard debug on | off     (log what the keyboard sees to the journal)
 set -u
@@ -94,6 +97,34 @@ swipe)
     *) echo "usage: theone-keyboard swipe on|off" >&2; exit 2 ;;
     esac
     ;;
+autocorrect)
+    KEY=/apps/theone-keyboard/auto-correct
+    case "${2:-}" in
+    on) dconf write "$KEY" true && echo "Auto-Correction: on" ;;
+    off) dconf write "$KEY" false && echo "Auto-Correction: off" ;;
+    "") [ "$(dconf read "$KEY" 2>/dev/null)" = false ] && echo off || echo on ;;
+    *) echo "usage: theone-keyboard autocorrect on|off" >&2; exit 2 ;;
+    esac
+    ;;
+customkeys)
+    KEY=/apps/theone-keyboard/custom-keys
+    case "${2:-}" in
+    on) dconf write "$KEY" true && echo "Custom keys: on" ;;
+    off) dconf write "$KEY" false && echo "Custom keys: off" ;;
+    "") [ "$(dconf read "$KEY" 2>/dev/null)" = true ] && echo on || echo off ;;
+    *) echo "usage: theone-keyboard customkeys on|off" >&2; exit 2 ;;
+    esac
+    ;;
+customkeys-keys)
+    KEY=/apps/theone-keyboard/custom-keys-chars
+    if [ $# -lt 2 ]; then
+        dconf read "$KEY" 2>/dev/null || true
+    else
+        # A GVariant string: escape backslashes and single quotes.
+        v=$(printf '%s' "$2" | sed -e 's/\\/\\\\/g' -e "s/'/\\\\'/g")
+        dconf write "$KEY" "'$v'" && echo "Custom keys: $2"
+    fi
+    ;;
 vibration)
     KEY=/apps/theone-keyboard/key-vibration
     case "${2:-}" in
@@ -160,7 +191,7 @@ debug)
     esac
     ;;
 *)
-    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide|tall]|swipe [on|off]|vibration [on|off]|background [0-100|auto]|compact [on|off]|emoji [on|off]|languages [en,de,...]|debug [on|off]" >&2
+    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide|tall]|swipe [on|off]|vibration [on|off]|background [0-100|auto]|compact [on|off]|emoji [on|off]|autocorrect [on|off]|customkeys [on|off]|customkeys-keys [chars]|languages [en,de,...]|debug [on|off]" >&2
     exit 2
     ;;
 esac

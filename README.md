@@ -41,6 +41,8 @@ the emoji are Google's Noto Emoji.
 - Compact layout: no strip below the keys, so the keyboard is shorter; swipe left or
   right on the space bar to switch language (`theone-keyboard compact on|off`)
 - Emoji key can be hidden (`theone-keyboard emoji on|off`)
+- Optional custom keys: a row of up to 6 keys of your choice in place of the suggestion bar
+- Auto-Correction can be turned off, keeping the suggestions (`theone-keyboard autocorrect on|off`)
 - Key vibration that follows the phone's touch-vibration setting, and can be turned off
   for the keyboard alone (`theone-keyboard vibration on|off`)
 - No voice input
@@ -105,6 +107,17 @@ little bigger, with the gaps narrowed from 9 to 6 units. Touches still go to the
 key, so the area each key responds to is the same in both sizes. Wide + Tall also makes
 the whole keyboard 10% taller (text and icons keep their size), so the keys are bigger to
 hit; it covers a little more of the screen.
+
+**Auto-Correction** (Settings, or `theone-keyboard autocorrect on|off`): on by default. Off,
+space and punctuation never replace a word; the suggestion bar still shows suggestions to
+tap. Swiped words are never corrected, so swipe typing is the same either way.
+
+**Custom keys** (Settings, or `theone-keyboard customkeys on|off` and
+`theone-keyboard customkeys-keys ',.?!-/'`): a row of your own keys instead of the suggestion
+bar, up to 6 single characters (special keys such as Tab or the arrows are not supported
+yet). Suggestions are not shown while it is on; autocorrect still works (if Auto-Correction
+is on), and backspace right after a correction still undoes it. The right side of the row keeps Cut and Copy while text
+is selected, and the Paste chip when there is something to paste. Off by default.
 
 **Swipe typing** (Settings, or `theone-keyboard swipe on|off`): slide your finger from
 letter to letter without lifting it. theOne writes the most likely word and puts its next

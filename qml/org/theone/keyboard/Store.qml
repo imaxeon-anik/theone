@@ -26,6 +26,24 @@ Item {
         key: "/apps/theone-keyboard/tall-keys"
         defaultValue: false
     }
+    property alias autoCorrect: ac.value         // Auto-Correction: fix typed words on space / punctuation
+    ConfigurationValue {
+        id: ac
+        key: "/apps/theone-keyboard/auto-correct"
+        defaultValue: true
+    }
+    property alias customKeys: ck.value          // a row of the user's own keys instead of the suggestion bar
+    ConfigurationValue {
+        id: ck
+        key: "/apps/theone-keyboard/custom-keys"
+        defaultValue: false
+    }
+    property alias customKeysChars: ckc.value    // its keys: up to 6 single characters
+    ConfigurationValue {
+        id: ckc
+        key: "/apps/theone-keyboard/custom-keys-chars"
+        defaultValue: ",.?!'-"
+    }
     property alias swipe: sw.value       // swipe typing on (true) or off
     ConfigurationValue {
         id: sw

@@ -109,6 +109,24 @@ Page {
     }
 
     ConfigurationValue {
+        id: autoCorrect
+        key: "/apps/theone-keyboard/auto-correct"
+        defaultValue: true
+    }
+
+    ConfigurationValue {
+        id: customKeys
+        key: "/apps/theone-keyboard/custom-keys"
+        defaultValue: false
+    }
+
+    ConfigurationValue {
+        id: customKeysChars
+        key: "/apps/theone-keyboard/custom-keys-chars"
+        defaultValue: ",.?!'-"
+    }
+
+    ConfigurationValue {
         id: tallKeys
         key: "/apps/theone-keyboard/tall-keys"
         defaultValue: false
@@ -307,6 +325,47 @@ Page {
                 automaticCheck: false
                 checked: keyVibration.value !== false
                 onClicked: keyVibration.value = !checked
+            }
+
+            TextSwitch {
+                text: "Auto-Correction"
+                description: checked
+                             ? "Fixes typos when you type a space or punctuation."
+                             : "Never changes your words. Suggestions still show."
+                automaticCheck: false
+                checked: autoCorrect.value !== false
+                onClicked: autoCorrect.value = !checked
+            }
+
+            TextSwitch {
+                text: "Custom keys"
+                description: "A row of your own keys instead of the suggestion bar. Suggestions are not shown; autocorrect still works if Auto-Correction is on."
+                automaticCheck: false
+                checked: customKeys.value === true
+                onClicked: customKeys.value = !checked
+            }
+
+            TextField {
+                id: customKeysField
+                visible: customKeys.value === true
+                width: parent.width
+                label: "Keys"
+                placeholderText: ",.?!'-"
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                Component.onCompleted: text = String(customKeysChars.value)
+                onTextChanged: customKeysChars.value = text
+                EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                EnterKey.onClicked: focus = false
+            }
+
+            Label {
+                visible: customKeys.value === true
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryHighlightColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: "Up to 6 single characters, like , . ? !. Empty uses the default keys. Special keys (Tab, arrows) are not supported yet."
             }
 
             SectionHeader { text: "Suggestions" }

@@ -84,6 +84,10 @@ Item {
         st.tallKeys = false
         check("back to Standard: the normal height", kb.height === h0, kb.height + " " + h0)
     }
+    // Custom keys row: tap, press or release slot i (of 10 across the row).
+    function pressCustom(i) { kb.startTouch(12, (i + 0.5) * kb.width / 10, kb.barHeight / 2) }
+    function releaseCustom(i) { kb.endTouch(12, (i + 0.5) * kb.width / 10, kb.barHeight / 2, false) }
+    function tapCustom(i) { pressCustom(i); releaseCustom(i) }
     function settingsUi() {
         var d = loader.item.data
         for (var i = 0; i < d.length; ++i) if (d[i].iface === "com.jolla.settings.ui") return d[i]
@@ -875,6 +879,101 @@ Item {
             kb.page = "letters"
             kb.storeLoader.item.compact = false
             kb.storeLoader.item.emojiKey = true
+            clearText()
+        },
+        // Auto-Correction off: suggestions stay, nothing is replaced.
+        function () {
+            var st = kb.storeLoader.item
+            st.autoCorrect = false
+            clearText()
+            "teh".split("").forEach(tapChar)
+            check("Auto-Correction off: suggestions still show, none is the automatic pick",
+                  kb.bar.length > 1 && kb.bar.every(function (b) { return !b.auto }), JSON.stringify(kb.bar))
+            tapType("space")
+            check("Auto-Correction off: space keeps the typed word", text() === "Teh ", JSON.stringify(text()))
+            "dont".split("").forEach(tapChar)
+            kb.typeText(".")
+            check("Auto-Correction off: punctuation keeps it too", text() === "Teh dont.", JSON.stringify(text()))
+            tapType("space")
+            "teh".split("").forEach(tapChar)
+            tapBar(1)
+            check("Auto-Correction off: a suggestion can still be tapped", /^Teh dont\. The? $/.test(text()) || text() === "Teh dont. The ",
+                  JSON.stringify(text()))
+            clearText()
+            st.customKeys = true
+            "teh".split("").forEach(tapChar)
+            tapCustom(1)
+            check("Custom keys with Auto-Correction off: nothing is replaced", text() === "Teh.", JSON.stringify(text()))
+            st.customKeys = false
+            // A word typed twice is learned (and then never corrected): typos typed while
+            // Auto-Correction is off must not be.
+            clearText()
+            "dont".split("").forEach(tapChar); tapType("space")
+            "dont".split("").forEach(tapChar); tapType("space")
+            st.autoCorrect = true
+            clearText()
+            // ("teh" was learned earlier in these tests, when its correction was undone.)
+            "dont".split("").forEach(tapChar)
+            tapType("space")
+            check("Auto-Correction back on: a typo kept while it was off is corrected again",
+                  text() === "Don't ", JSON.stringify(text()))
+            clearText()
+        },
+        // Custom keys: a row of the user's keys in place of the suggestion bar.
+        function () {
+            var st = kb.storeLoader.item
+            Clipboard.text = ""
+            st.customKeysChars = ", . ,?!x-/"         // spaces and repeats go; at most 6
+            st.customKeys = true
+            check("custom keys: the row replaces the suggestion bar, six keys",
+                  kb.customRow && !kb.barVisible && JSON.stringify(kb.customChars) === '[",",".","?","!","x","-"]',
+                  JSON.stringify(kb.customChars) + " " + kb.barVisible)
+            clearText()
+            "hi".split("").forEach(tapChar)
+            tapCustom(0)
+            check("a custom key types its character", text() === "Hi,", JSON.stringify(text()))
+            tapType("space")
+            "dont".split("").forEach(tapChar)
+            tapCustom(1)
+            check("autocorrect still works (silently) before a custom full stop", text() === "Hi, don't.", JSON.stringify(text()))
+            tapCustom(9)
+            check("an empty slot types nothing", text() === "Hi, don't.", JSON.stringify(text()))
+            // A selection: Cut and Copy on the right.
+            clearText()
+            MInputMethodQuick.surroundingText = "hello world"
+            MInputMethodQuick.cursorPosition = 11
+            MInputMethodQuick.anchorPosition = 6
+            check("custom keys: a selection gives Cut and Copy on the right",
+                  kb.customTargetAt(6.5 * kb.width / 10) === "cut" && kb.customTargetAt(8.5 * kb.width / 10) === "copy", "")
+            tapCustom(8)
+            check("custom row Copy copies the selection", Clipboard.text === "world" && text() === "hello world" && kb.copiedFlash,
+                  JSON.stringify(Clipboard.text))
+            tapCustom(6)
+            check("custom row Cut removes it", text() === "hello " && Clipboard.text === "world", JSON.stringify(text()))
+            MInputMethodQuick.anchorPosition = -1
+            loader.item.updateSelection()
+            check("with something to paste: the paste chip on the right",
+                  kb.customTargetAt(7.5 * kb.width / 10) === "paste", kb.customTargetAt(7.5 * kb.width / 10))
+            tapCustom(7)
+            check("tapping the paste chip pastes", text() === "hello world", JSON.stringify(text()))
+            pressCustom(7)
+            kb.armClear()        // what the hold timer does
+            releaseCustom(7)
+            check("holding the paste chip clears the clipboard", Clipboard.text === "" && text() === "hello world",
+                  JSON.stringify(Clipboard.text) + " " + JSON.stringify(text()))
+            check("nothing to paste: the right side is empty", kb.customTargetAt(7.5 * kb.width / 10) === "", "")
+            // Not on the number pads or the emoji page.
+            kb.page = "emoji"
+            check("no custom row on the emoji page", !kb.customRow, kb.customRow)
+            kb.page = "numpad"
+            check("no custom row on the number pad", !kb.customRow, kb.customRow)
+            kb.page = "letters"
+            st.customKeysChars = "  "
+            check("an empty Keys field falls back to the default keys", kb.customChars.join("") === ",.?!'-",
+                  JSON.stringify(kb.customChars))
+            st.customKeys = false
+            check("custom keys off: the suggestion bar is back", !kb.customRow && kb.customChars.length === 0, kb.customRow)
+            st.customKeysChars = ",.?!'-"
             clearText()
         },
         function () {

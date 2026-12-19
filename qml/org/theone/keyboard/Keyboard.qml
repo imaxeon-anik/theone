@@ -189,9 +189,45 @@ Rectangle {
     property var bar: []              // [{ text, quoted, auto }]
     property int barPressed: -1
     // The bar also shows where suggestions are off, when there is something to paste.
-    readonly property bool barVisible: (predictions || clipboardText !== "" || hasSelection)
+    readonly property bool barVisible: !customRow && ((predictions || clipboardText !== "" || hasSelection)
                                        && page !== "emoji" && !emojiSearch && !padPage
-                                       || padStrip
+                                       || padStrip)
+    // Custom keys (Settings -> Custom keys): a row of the user's own keys in place of the
+    // suggestion bar. Suggestions are not shown, but autocorrect still works. The right side
+    // keeps Cut and Copy (while text is selected) or the paste chip (with something to paste).
+    readonly property bool customKeysOn: store.item ? store.item.customKeys === true : false
+    // Auto-Correction (Settings, on by default). Off: space and punctuation never replace a
+    // tapped word; suggestions still show, none marked as the automatic pick. Swiped words
+    // are never corrected anyway (the swipe picks the word), so swiping is the same either way.
+    readonly property bool autoCorrect: store.item ? store.item.autoCorrect !== false : true
+    readonly property var customChars: customKeysOn && store.item ? customCharsFor(String(store.item.customKeysChars)) : []
+    // An empty Keys field falls back to the default keys, so the row is never blank.
+    function customCharsFor(s) {
+        var c = normalizeCustom(s)
+        return c.length > 0 ? c : normalizeCustom(",.?!'-")
+    }
+    readonly property bool customRow: customKeysOn && !padPage && page !== "emoji" && !emojiSearch
+    property string customPressed: ""     // the custom-row target under a finger: c0..c5, cut, copy, paste
+    // Up to 6 single characters; spaces are ignored and a repeated character counts once.
+    function normalizeCustom(s) {
+        var out = [], m = s.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[^\s]/g) || []
+        for (var i = 0; i < m.length && out.length < 6; ++i)
+            if (out.indexOf(m[i]) < 0)
+                out.push(m[i])
+        return out
+    }
+    // Ten slots across: the custom keys in the first six; Cut | Copy (two slots each) or the
+    // paste chip (four slots) in the rest.
+    function customTargetAt(px) {
+        var slot = Math.floor(px / (width / 10))
+        if (slot < 0 || slot > 9)
+            return ""
+        if (slot < 6)
+            return slot < customChars.length ? "c" + slot : ""
+        if (hasSelection)
+            return hiddenText ? "" : slot < 8 ? "cut" : "copy"
+        return clipboardText !== "" ? "paste" : ""
+    }
     // Number pads: the strip shows only while there is something to paste or a selection.
     // It stays while digits are typed, so the pad does not jump.
     readonly property bool padStrip: padPage && (clipboardText !== "" || hasSelection)
@@ -327,7 +363,7 @@ Rectangle {
                 items.push({ text: swiped.items[a], quoted: false, auto: a === 0 })
         } else if (word !== "") {
             var s = P.suggest(word)
-            var auto = word === rejected ? "" : s.auto
+            var auto = word === rejected || !autoCorrect ? "" : s.auto
             items.push({ text: word, quoted: true, auto: false })
             for (var i = 0; i < s.items.length && items.length < 3; ++i)
                 items.push({ text: s.items[i], quoted: false, auto: auto !== "" && s.items[i] === auto })
@@ -429,7 +465,8 @@ Rectangle {
         var result = typed
         var wasSwiped = swiped !== null && typed === swiped.text
         swiped = null
-        var auto = (predictions && typed !== "" && typed !== rejected && !wasSwiped) ? P.suggest(typed).auto : ""
+        var auto = (predictions && autoCorrect && typed !== "" && typed !== rejected && !wasSwiped)
+                   ? P.suggest(typed).auto : ""
         if (auto !== "" && auto !== typed) {
             commit(auto + sep, -typed.length, typed.length)
             lastCorrection = { original: typed, corrected: auto, sep: sep, prev: prevWord }
@@ -439,7 +476,12 @@ Rectangle {
                 commit(sep, 0, 0)
             lastCorrection = null
         }
-        if (predictions && typed !== "") {
+        // With Auto-Correction off, a typo the engine would have fixed is not learned: learned
+        // words are never corrected, so it would stay uncorrected once Auto-Correction is back on.
+        var fixTo = !autoCorrect && predictions && typed !== "" && typed !== rejected && !wasSwiped
+                    ? P.suggest(typed).auto : ""
+        var wouldFix = fixTo !== "" && fixTo !== typed
+        if (predictions && typed !== "" && !wouldFix) {
             P.learn(result, prevWord, typed === rejected)
             saveTimer.restart()
         }
@@ -914,6 +956,17 @@ Rectangle {
                 t.done = true
             }
         }
+        if (customRow && py < barHeight) {
+            var ct = customTargetAt(px)
+            touches[id] = { key: null, custom: ct, startX: px, lastX: px, done: false, mode: "" }
+            customPressed = ct
+            clearArmed = false
+            if (ct !== "")
+                buzz()
+            if (ct === "paste")
+                pasteHold.restart()
+            return
+        }
         if (barVisible && py < barHeight) {
             var slot = Math.floor(px / (width / 3))
             var paste = pasteChip && slot === 0
@@ -969,6 +1022,11 @@ Rectangle {
         var t = touches[id]
         if (!t || t.done)
             return
+        if (t.custom !== undefined) {
+            // Sliding off a custom-row key cancels it, as on a key.
+            customPressed = py < barHeight && customTargetAt(px) === t.custom ? t.custom : ""
+            return
+        }
         if (t.bar !== undefined) {
             // Sliding off a slot cancels it, as on a key.
             var on = py < barHeight && Math.floor(px / (width / 3)) === t.bar
@@ -1062,6 +1120,25 @@ Rectangle {
             if (!cancelled)
                 swipeWord(t.path)
             refreshPressed()
+            return
+        }
+        if (t.custom !== undefined) {
+            customPressed = ""
+            pasteHold.stop()
+            var carmed = clearArmed
+            clearArmed = false
+            if (cancelled || t.custom === "" || py >= barHeight || customTargetAt(px) !== t.custom)
+                return
+            if (t.custom === "paste") {
+                if (carmed)
+                    clearClipboard()
+                else
+                    pasteClipboard()
+            } else if (t.custom === "cut" || t.custom === "copy") {
+                editAction(t.custom)
+            } else {
+                typeText(customChars[Number(t.custom.slice(1))])
+            }
             return
         }
         if (t.bar !== undefined) {
@@ -1188,6 +1265,7 @@ Rectangle {
         repeatTimer.stop()
         pasteHold.stop()
         clearArmed = false
+        customPressed = ""
         popupKey = null
         accentKey = null
         langMenuKey = null
@@ -1391,6 +1469,130 @@ Rectangle {
         running: true
         interval: 300
         onTriggered: { P.init(); kb.updateBar(); if (kb.swipeEnabled) S.buildIndex() }
+    }
+
+    // --- custom keys row (in place of the suggestion bar) -----------------------------
+    Item {
+        id: customRowView
+        visible: kb.customRow && !kb.trackpad
+        width: kb.width
+        height: kb.barHeight
+        readonly property real slotW: width / 10
+        readonly property real keyH: 48 * kb.sy
+
+        Repeater {
+            model: kb.customChars
+            delegate: Rectangle {
+                readonly property bool down: kb.customPressed === "c" + index
+                x: index * customRowView.slotW + 3 * kb.unit
+                width: customRowView.slotW - 6 * kb.unit
+                height: customRowView.keyH
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 8 * kb.unit
+                color: down ? kb.keyPressedColor : kb.keyColor
+                KeyEdges {
+                    visible: kb.silica
+                    edge: kb.keyEdgeColor
+                    side: kb.keySideColor
+                    ew: kb.edgeWidth
+                    r: 8 * kb.unit
+                }
+                Text {
+                    anchors.centerIn: parent
+                    text: modelData
+                    color: kb.textColor
+                    font.family: kb.fontFamily
+                    font.weight: kb.silica ? Font.Light : Font.Normal
+                    font.pixelSize: 26 * kb.unit
+                }
+            }
+        }
+
+        // Cut and Copy while text is selected (none out of a password field).
+        Repeater {
+            model: kb.customRow && kb.hasSelection && !kb.hiddenText ? ["cut", "copy"] : []
+            delegate: Rectangle {
+                readonly property bool down: kb.customPressed === modelData
+                readonly property bool ticked: modelData === "copy" && kb.copiedFlash
+                x: (6 + index * 2) * customRowView.slotW + 3 * kb.unit
+                width: 2 * customRowView.slotW - 6 * kb.unit
+                height: customRowView.keyH
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 8 * kb.unit
+                color: down ? kb.keyPressedColor : kb.keyColor
+                KeyEdges {
+                    visible: kb.silica
+                    edge: kb.fnEdgeColor
+                    side: kb.keySideColor
+                    ew: kb.edgeWidth
+                    r: 8 * kb.unit
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: !parent.ticked
+                    name: modelData
+                    scaleFactor: 0.9 * kb.unit
+                    color: kb.textColor
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: parent.ticked
+                    text: "\u2713"
+                    color: kb.textColor
+                    font.family: kb.fontFamily
+                    font.pixelSize: 26 * kb.unit
+                }
+            }
+        }
+
+        // The paste chip, on the right: tap to paste, hold to clear the clipboard.
+        Rectangle {
+            id: customChip
+            readonly property bool armed: kb.clearArmed && kb.customPressed === "paste"
+            readonly property color ink: armed ? kb.clearColor : kb.textColor
+            visible: kb.clipboardText !== "" && !kb.hasSelection
+            x: 6 * customRowView.slotW + 3 * kb.unit
+            width: 4 * customRowView.slotW - 6 * kb.unit
+            height: customRowView.keyH
+            anchors.verticalCenter: parent.verticalCenter
+            radius: 9 * kb.unit
+            color: armed ? kb.mix(kb.solidColor, kb.clearColor, 0.22)
+                 : kb.customPressed === "paste" ? kb.keyPressedColor : kb.keyColor
+
+            Icon {
+                id: customClipIcon
+                name: "clipboard"
+                scaleFactor: 0.85 * kb.unit
+                color: customChip.ink
+                x: 12 * kb.unit
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Column {
+                anchors.left: customClipIcon.right
+                anchors.leftMargin: 8 * kb.unit
+                anchors.right: parent.right
+                anchors.rightMargin: 10 * kb.unit
+                anchors.verticalCenter: parent.verticalCenter
+                Text {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    text: customChip.armed ? "Clear clipboard" : "Paste"
+                    color: customChip.ink
+                    font.family: kb.fontFamily
+                    font.pixelSize: 19 * kb.unit
+                }
+                Text {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    visible: text !== ""
+                    text: customChip.armed ? "Release to clear" : kb.clipPreview
+                    color: kb.alpha(kb.textColor, 0.72)
+                    font.family: kb.fontFamily
+                    font.pixelSize: 13 * kb.unit
+                }
+            }
+        }
     }
 
     // --- suggestion bar -------------------------------------------------------------

@@ -5,7 +5,7 @@ import QtQuick 2.6
 Canvas {
     id: icon
 
-    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe | clipboard
+    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe | clipboard | cut | copy
     property color color: "#ffffff"
     property color cutout: "#1f1f1f"  // face details of the emoji icon
     property real scaleFactor: 1
@@ -13,7 +13,7 @@ Canvas {
     readonly property var boxes: ({
         "shift": [28, 25], "shiftOn": [28, 25], "capsLock": [28, 27],
         "backspace": [29, 25], "return": [28, 25], "emoji": [39, 39], "search": [18, 18],
-        "globe": [34, 34], "clipboard": [22, 27]
+        "globe": [34, 34], "clipboard": [22, 27], "cut": [26, 26], "copy": [24, 26]
     })
     readonly property var box: boxes[name] || [24, 24]
 
@@ -125,6 +125,33 @@ Canvas {
             ctx.lineTo(30.0, 9.4)
             ctx.moveTo(4.0, 24.6)
             ctx.lineTo(30.0, 24.6)
+            ctx.stroke()
+        } else if (name === "cut") {
+            // scissors: two finger rings and two crossing blades
+            ctx.lineWidth = 2.2
+            ctx.beginPath()
+            ctx.arc(6.0, 20.0, 4.2, 0, Math.PI * 2, false)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.arc(20.0, 20.0, 4.2, 0, Math.PI * 2, false)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(8.6, 16.6)
+            ctx.lineTo(19.6, 1.6)
+            ctx.moveTo(17.4, 16.6)
+            ctx.lineTo(6.4, 1.6)
+            ctx.stroke()
+        } else if (name === "copy") {
+            // two sheets: the back one peeks out above and to the left
+            ctx.lineWidth = 2.2
+            ctx.beginPath()
+            ctx.moveTo(1.2, 16.0)
+            ctx.lineTo(1.2, 4.4)
+            ctx.arcTo(1.2, 1.2, 4.4, 1.2, 3.2)
+            ctx.lineTo(14.0, 1.2)
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.roundedRect(6.8, 6.8, 15.8, 18.0, 3, 3)
             ctx.stroke()
         } else if (name === "clipboard") {
             // board with a clip on top
