@@ -119,6 +119,8 @@ yet). Suggestions are not shown while it is on; autocorrect still works (if Auto
 is on), and backspace right after a correction still undoes it. The right side of the row keeps Cut and Copy while text
 is selected, and the Paste chip when there is something to paste. Off by default.
 
+![Custom keys: a row of , . ? ! in place of the suggestion bar, with the Paste chip on the right](docs/custom-keys.png)
+
 **Swipe typing** (Settings, or `theone-keyboard swipe on|off`): slide your finger from
 letter to letter without lifting it. theOne writes the most likely word and puts its next
 guesses in the suggestion bar; tap one to swap it in. The next swipe adds the space by
