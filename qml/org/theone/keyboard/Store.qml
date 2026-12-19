@@ -20,6 +20,12 @@ Item {
         key: "/apps/theone-keyboard/wide-keys"
         defaultValue: false
     }
+    property alias tallKeys: tk.value    // key size "Wide + Tall": the keyboard 10% taller
+    ConfigurationValue {
+        id: tk
+        key: "/apps/theone-keyboard/tall-keys"
+        defaultValue: false
+    }
     property alias swipe: sw.value       // swipe typing on (true) or off
     ConfigurationValue {
         id: sw

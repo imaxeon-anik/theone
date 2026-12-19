@@ -12,7 +12,10 @@ Rectangle {
     // --- sizing ---------------------------------------------------------------------
     property real maxHeight: 1e6
     readonly property real sx: width / L.REF_W
-    readonly property real sy: Math.min(sx, maxHeight / L.REF_H)
+    // Key size "Wide + Tall": everything 10% taller, nothing wider. Text and icons follow
+    // unit (the smaller scale), so they keep their size; taps are measured on sy, so they
+    // land as before.
+    readonly property real sy: Math.min(sx * (tallKeys ? 1.1 : 1), maxHeight / L.REF_H)
     readonly property real unit: Math.min(sx, sy)
     // The number pads are as tall as the compact layout, as on iOS, plus the strip when it shows.
     readonly property bool padPage: page === "numpad" || page === "phonepad"
@@ -35,6 +38,9 @@ Rectangle {
     readonly property bool wideKeys: previewAmbience && previewAmbience.wide !== undefined ? previewAmbience.wide
                                    : store.item ? store.item.wideKeys === true : false
     readonly property real grow: wideKeys ? 1.5 : 0
+    // Tall only comes with Wide (the "Wide + Tall" key size): there is no tall-only size.
+    readonly property bool tallKeys: wideKeys && (previewAmbience && previewAmbience.tall !== undefined ? previewAmbience.tall
+                                   : store.item ? store.item.tallKeys === true : false)
     // Swipe typing (Settings -> theOne keyboard -> Swipe typing). Off by default.
     readonly property bool swipeEnabled: previewAmbience && previewAmbience.swipe !== undefined ? previewAmbience.swipe
                                        : store.item ? store.item.swipe === true : false

@@ -3,7 +3,7 @@
 # Run as the normal user (defaultuser), not as root:
 #     theone-keyboard on | off | status
 #     theone-keyboard style classic | sailfish
-#     theone-keyboard keys standard | wide
+#     theone-keyboard keys standard | wide | tall   (tall: Wide + Tall)
 #     theone-keyboard swipe on | off
 #     theone-keyboard vibration on | off   (the system's vibration setting still applies)
 #     theone-keyboard background 0-100 | auto   (Sailfish style: see-through .. solid)
@@ -74,11 +74,15 @@ style|ambience)
     ;;
 keys)
     KEY=/apps/theone-keyboard/wide-keys
+    TALL=/apps/theone-keyboard/tall-keys
     case "${2:-}" in
-    standard) dconf write "$KEY" false && echo "Key size: standard" ;;
-    wide) dconf write "$KEY" true && echo "Key size: wide" ;;
-    "") [ "$(dconf read "$KEY" 2>/dev/null)" = true ] && echo wide || echo standard ;;
-    *) echo "usage: theone-keyboard keys standard|wide" >&2; exit 2 ;;
+    standard) dconf write "$KEY" false && dconf write "$TALL" false && echo "Key size: standard" ;;
+    wide) dconf write "$KEY" true && dconf write "$TALL" false && echo "Key size: wide" ;;
+    tall) dconf write "$KEY" true && dconf write "$TALL" true && echo "Key size: wide + tall" ;;
+    "") if [ "$(dconf read "$KEY" 2>/dev/null)" != true ]; then echo standard
+        elif [ "$(dconf read "$TALL" 2>/dev/null)" = true ]; then echo "wide + tall"
+        else echo wide; fi ;;
+    *) echo "usage: theone-keyboard keys standard|wide|tall" >&2; exit 2 ;;
     esac
     ;;
 swipe)
@@ -156,7 +160,7 @@ debug)
     esac
     ;;
 *)
-    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide]|swipe [on|off]|vibration [on|off]|background [0-100|auto]|compact [on|off]|emoji [on|off]|languages [en,de,...]|debug [on|off]" >&2
+    echo "usage: theone-keyboard on|off|status|style [classic|sailfish]|keys [standard|wide|tall]|swipe [on|off]|vibration [on|off]|background [0-100|auto]|compact [on|off]|emoji [on|off]|languages [en,de,...]|debug [on|off]" >&2
     exit 2
     ;;
 esac

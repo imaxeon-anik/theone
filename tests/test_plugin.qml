@@ -64,6 +64,26 @@ Item {
         kb.endTouch(9, (k.x + k.w / 2) * kb.sx, (k.y + k.h / 2) * kb.sy, false)
         return shown
     }
+    // Key size Wide + Tall: 10% taller, same width, text the same size, taps still land.
+    function tallChecks() {
+        var st = kb.storeLoader.item
+        var h0 = kb.height, u0 = kb.unit, s0 = kb.sy
+        var q = keyFor(function (k) { return k.ch === "q" })
+        st.wideKeys = true
+        st.tallKeys = true
+        check("Wide + Tall: the keyboard is 10% taller, text the same size",
+              Math.abs(kb.height / h0 - 1.1) < 0.01 && kb.unit === u0 && Math.abs(kb.sy / s0 - 1.1) < 0.001,
+              h0 + " -> " + kb.height + ", unit " + u0 + " -> " + kb.unit)
+        check("Wide + Tall: a tap at a key's centre still hits it",
+              kb.keyAt((q.x + q.w / 2) * kb.sx, (q.y + q.h / 2) * kb.sy) === q, "")
+        st.compact = true
+        check("Wide + Tall, compact: 10% taller too", Math.abs(kb.height / Math.round(420 * s0) - 1.1) < 0.01, kb.height)
+        st.compact = false
+        st.wideKeys = false
+        check("Tall alone (without Wide) is not a size: normal height", kb.height === h0, kb.height + " " + h0)
+        st.tallKeys = false
+        check("back to Standard: the normal height", kb.height === h0, kb.height + " " + h0)
+    }
     function settingsUi() {
         var d = loader.item.data
         for (var i = 0; i < d.length; ++i) if (d[i].iface === "com.jolla.settings.ui") return d[i]
@@ -177,6 +197,7 @@ Item {
             check("Background 0 is see-through", Math.abs(kb.color.a - 0.6) < 0.01 && Math.abs(kb.keyColor.a - 0.06) < 0.01,
                   kb.color.a + " " + kb.keyColor.a)
             kb.storeLoader.item.background = -1
+            tallChecks()
             // Wide keys: drawn bigger, but each key answers to exactly the same area.
             kb.storeLoader.item.ambience = "off"
             var q = keyFor(function (k) { return k.ch === "q" }), w = keyFor(function (k) { return k.ch === "w" })
@@ -831,8 +852,7 @@ Item {
             check("a separate tap on a symbol stays on the numbers", kb.page === "numbers" && text() === ",. ?", kb.page)
             kb.page = "letters"
             clearText()
-            // Compact, emoji key off: 123's hold menu waits 0.8 s. (The layout changes in its
-            // own step, before 123 is pressed.)
+            // Compact, emoji key off: 123's hold menu waits 0.8 s.
             kb.storeLoader.item.compact = true
             kb.storeLoader.item.emojiKey = false
         },

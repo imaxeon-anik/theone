@@ -34,7 +34,7 @@ the emoji are Google's Noto Emoji.
   and emoji search (see [Languages](#languages)); a globe key (or, in the compact layout, a
   swipe on the space bar) switches between the ones you turn on. With one language, as in
   the pictures above, there is no globe key
-- Optional Sailfish style that follows your ambience, and a Wide key size (see below)
+- Optional Sailfish style that follows your ambience, and Wide or Wide + Tall key sizes (see below)
 - Settings page: **Settings → System → theOne keyboard**, or hold the globe (where there is
   none, the emoji key or `123`) and choose **Keyboard Settings…**, as on iOS
 - Optional swipe typing: slide across the letters to write a word (off by default)
@@ -100,9 +100,11 @@ what is active (the chosen suggestion, the return key, the pressed letter, menu 
 **Background** (Settings, Sailfish style only, or `theone-keyboard background 0-100|auto`):
 from see-through to solid, for more contrast over busy wallpapers.
 
-**Key size** (Settings, or `theone-keyboard keys standard|wide`): Wide draws every key a
+**Key size** (Settings, or `theone-keyboard keys standard|wide|tall`): Wide draws every key a
 little bigger, with the gaps narrowed from 9 to 6 units. Touches still go to the nearest
-key, so the area each key responds to is the same in both sizes.
+key, so the area each key responds to is the same in both sizes. Wide + Tall also makes
+the whole keyboard 10% taller (text and icons keep their size), so the keys are bigger to
+hit; it covers a little more of the screen.
 
 **Swipe typing** (Settings, or `theone-keyboard swipe on|off`): slide your finger from
 letter to letter without lifting it. theOne writes the most likely word and puts its next

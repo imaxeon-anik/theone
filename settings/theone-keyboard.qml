@@ -109,6 +109,12 @@ Page {
     }
 
     ConfigurationValue {
+        id: tallKeys
+        key: "/apps/theone-keyboard/tall-keys"
+        defaultValue: false
+    }
+
+    ConfigurationValue {
         id: swipe
         key: "/apps/theone-keyboard/swipe"
         defaultValue: false
@@ -224,13 +230,14 @@ Page {
 
             ComboBox {
                 label: "Key size"
-                currentIndex: wideKeys.value === true ? 1 : 0
-                description: currentIndex === 1
-                             ? "Bigger keys, narrower gaps."
-                             : "Keys and gaps as designed."
+                currentIndex: wideKeys.value !== true ? 0 : tallKeys.value === true ? 2 : 1
+                description: currentIndex === 2 ? "Bigger keys and a slightly taller keyboard."
+                           : currentIndex === 1 ? "Bigger keys, narrower gaps."
+                           : "Keys and gaps as designed."
                 menu: ContextMenu {
-                    MenuItem { text: "Standard"; onClicked: wideKeys.value = false }
-                    MenuItem { text: "Wide"; onClicked: wideKeys.value = true }
+                    MenuItem { text: "Standard"; onClicked: { wideKeys.value = false; tallKeys.value = false } }
+                    MenuItem { text: "Wide"; onClicked: { wideKeys.value = true; tallKeys.value = false } }
+                    MenuItem { text: "Wide + Tall"; onClicked: { wideKeys.value = true; tallKeys.value = true } }
                 }
             }
 
