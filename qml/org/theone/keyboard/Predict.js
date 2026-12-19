@@ -169,7 +169,10 @@ function learn(word, prev, strong) {
     if (strong && c < 2)
         c = 2
     user.w[lw] = c
-    if (/[A-Z]/.test(word.slice(1)) || (strong && word !== lw && !(lw in rank)))
+    // A word typed all in capitals ("IS", "WHO", "NASA") keeps no spelling of its own: it
+    // was caps lock or shouting, and remembering it would turn every "is" into "IS". Typing
+    // in capitals still gives capitals. Mixed spellings ("iPhone", "McDonald") are kept.
+    if (!isAllCaps(word) && (/[A-Z]/.test(word.slice(1)) || (strong && word !== lw && !(lw in rank))))
         user.f[lw] = word
     else if (strong && word === lw && cased[lw])
         user.f[lw] = lw                       // kept "haus" in lower case on purpose
@@ -180,6 +183,11 @@ function learn(word, prev, strong) {
         user.b[lp][lw] = (user.b[lp][lw] || 0) + 1
     }
     dirty = true
+}
+
+// Two or more letters, all of them capitals.
+function isAllCaps(w) {
+    return w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()
 }
 
 function isKnown(lw) {
@@ -414,7 +422,8 @@ function display(lw, typed) {
         return pre + display(el.rest, typed ? typed.slice(el.pre.length) : typed)
     }
     var en = lang === "en"
-    var w = user.f.hasOwnProperty(lw) ? user.f[lw]
+    // An all-capitals spelling learned before 0.9.8 is ignored (it made "is" come out "IS").
+    var w = user.f.hasOwnProperty(lw) && !isAllCaps(user.f[lw]) ? user.f[lw]
           : cased[lw] ? cased[lw]
           : (en && PROPER.hasOwnProperty(lw)) ? PROPER[lw]
           : (en && lw.indexOf("i'") === 0) ? "I" + lw.slice(1)

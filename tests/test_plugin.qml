@@ -919,6 +919,75 @@ Item {
                   text() === "Don't ", JSON.stringify(text()))
             clearText()
         },
+        // A word typed in capitals is not learned in capitals: "IS" must not turn "is" into "IS".
+        function () {
+            clearText()
+            kb.shiftState = 2
+            "is".split("").forEach(tapChar)
+            kb.shiftState = 0
+            tapType("space")
+            "it".split("").forEach(tapChar)
+            tapType("space")
+            "is".split("").forEach(tapChar)
+            tapType("space")
+            check("after typing IS in capitals, is stays is", text() === "IS it is ", JSON.stringify(text()))
+            clearText()
+            "is".split("").forEach(tapChar)
+            tapType("space")
+            check("and at a sentence start it is Is", text() === "Is ", JSON.stringify(text()))
+            // WHO in capitals stays WHO; who stays who.
+            clearText()
+            kb.shiftState = 2
+            "who".split("").forEach(tapChar)
+            kb.shiftState = 0
+            tapType("space")
+            "who".split("").forEach(tapChar)
+            tapType("space")
+            check("WHO in capitals stays WHO, then who stays who", text() === "WHO who ", JSON.stringify(text()))
+            // NASA typed twice in capitals: nasa in lower case stays nasa.
+            clearText()
+            for (var n = 0; n < 2; ++n) {
+                kb.shiftState = 2
+                "nasa".split("").forEach(tapChar)
+                kb.shiftState = 0
+                tapType("space")
+            }
+            "nasa".split("").forEach(tapChar)
+            tapType("space")
+            check("NASA learned twice in capitals: nasa stays nasa", text() === "NASA NASA nasa ", JSON.stringify(text()))
+            // Mixed spellings are still learned: iPhone.
+            // (a word is learned once typed twice)
+            clearText()
+            for (var m = 0; m < 2; ++m) {
+                "my".split("").forEach(tapChar)
+                tapType("space")
+                tapChar("i")
+                kb.shiftState = 1
+                "phone".split("").forEach(tapChar)
+                tapType("space")
+            }
+            check("typing iPhone mid-sentence", text() === "My iPhone my iPhone ", JSON.stringify(text()))
+            "my".split("").forEach(tapChar)
+            tapType("space")
+            "iphone".split("").forEach(tapChar)
+            tapType("space")
+            check("a mixed spelling (iPhone) is still learned", /my iPhone $/.test(text()), JSON.stringify(text()))
+            // A capitals spelling stored before the fix is ignored.
+            kb.flush()
+            var st = kb.storeLoader.item
+            var d = JSON.parse(st.learned("en") || "{}")
+            d.w = d.w || {}; d.f = d.f || {}; d.b = d.b || {}
+            d.w["is"] = 9
+            d.f["is"] = "IS"
+            st.setLearned("en", JSON.stringify(d))
+            clearText()
+            "it".split("").forEach(tapChar)
+            tapType("space")
+            "is".split("").forEach(tapChar)
+            tapType("space")
+            check("an IS stored before the fix is ignored", text() === "It is ", JSON.stringify(text()))
+            clearText()
+        },
         // Custom keys: a row of the user's keys in place of the suggestion bar.
         function () {
             var st = kb.storeLoader.item
