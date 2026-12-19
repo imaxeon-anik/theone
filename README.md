@@ -50,7 +50,7 @@ the emoji are Google's Noto Emoji.
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.
 
-![The settings page: style, key size, compact layout, emoji key, languages, swipe typing, key vibration and learned words](docs/settings.png)
+![The settings page: style, background, key size, compact layout, emoji key, languages, swipe typing, key vibration, Auto-Correction, custom keys and learned words](docs/settings.png)
 
 ![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
 
