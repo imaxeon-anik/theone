@@ -4,6 +4,8 @@ qml/org/theone/keyboard/Languages.js).
 fw: FrequencyWords folder, wikt: Wiktionary edition, cldr: CLDR annotations file.
 nouns: capitals come from the language's own Wiktionary alone (German nouns); other
 languages also need English Wiktionary to lack the lower-case word (only names left).
+script: "cyrillic" keeps only Cyrillic words (default: Latin). typos: False skips the
+typo list (Russian: "еще" and "ещё", "все" and "всё" are both written; ё is optional).
 typo_ratio: an unaccented spelling ("tres") is taken for a typo of its accented form
 ("très") when that is this many times more common (default 20; Swedish has many real
 pairs such as saga/säga). final_accent: Italian, where "perche" and "citta" are about
@@ -21,4 +23,5 @@ LANGS = {
     "da": {"fw": "da", "wikt": "da", "cldr": "da"},
     "nb": {"fw": "no", "wikt": "no", "cldr": "no"},
     "fi": {"fw": "fi", "wikt": "fi", "cldr": "fi"},
+    "ru": {"fw": "ru", "wikt": "ru", "cldr": "ru", "script": "cyrillic", "typos": False},
 }

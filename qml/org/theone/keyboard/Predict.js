@@ -61,6 +61,7 @@ function use(code) {
         changed = { w: {}, b: {} }
         KEYPOS = keyPositions(code); NEAR = nearMap(KEYPOS)
     }
+    ALPHABET = alphabetFor(code)
 }
 
 var PROPER = {
@@ -209,7 +210,7 @@ function learn(word, prev, strong) {
     // A word typed all in capitals ("IS", "WHO", "NASA") keeps no spelling of its own: it
     // was caps lock or shouting, and remembering it would turn every "is" into "IS". Typing
     // in capitals still gives capitals. Mixed spellings ("iPhone", "McDonald") are kept.
-    if (!isAllCaps(word) && (/[A-Z]/.test(word.slice(1)) || (strong && word !== lw && !(lw in rank))))
+    if (!isAllCaps(word) && (hasCapital(word.slice(1)) || (strong && word !== lw && !(lw in rank))))
         user.f[lw] = word
     else if (strong && word === lw && cased[lw])
         user.f[lw] = lw                       // kept "haus" in lower case on purpose
@@ -225,6 +226,8 @@ function learn(word, prev, strong) {
 }
 
 // Two or more letters, all of them capitals.
+// A capital in any alphabet ("iPhone", "ВКонтакте").
+function hasCapital(w) { return w !== w.toLowerCase() }
 function isAllCaps(w) {
     return w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()
 }
@@ -263,7 +266,8 @@ var KEYPOS = keyPositions("en")
 
 var BASE = (function () {
     var acc = { a: "àáâäæãåā", c: "çćč", e: "èéêëēėę", i: "îïíīįì", l: "ł", n: "ñń",
-                o: "ôöòóœøōõ", s: "ßśš", u: "ûüùúū", y: "ÿ", z: "žźż" }, m = {}
+                o: "ôöòóœøōõ", s: "ßśš", u: "ûüùúū", y: "ÿ", z: "žźż",
+                "е": "ё" }, m = {}            // Russian: ё is often written е ("еще", "ещё")
     for (var b in acc)
         for (var i = 0; i < acc[b].length; ++i)
             m[acc[b][i]] = b
@@ -324,7 +328,14 @@ function maxCost(n) {
     return n <= 2 ? 0.6 : n <= 4 ? 1.1 : n <= 7 ? 1.6 : 2.1
 }
 
-var ALPHABET = "abcdefghijklmnopqrstuvwxyz"
+// The letters tried for a missing or wrong letter: a to z (accents are folded away), or
+// for a Cyrillic keyboard its own letters.
+var LATIN = "abcdefghijklmnopqrstuvwxyz"
+var ALPHABET = LATIN
+function alphabetFor(code) {
+    var letters = G.get(code).rows.join("").replace(/'/g, "")
+    return /[\u0400-\u04FF]/.test(letters) ? letters : LATIN
+}
 function nearMap(pos) {
     var m = {}
     for (var a in pos) {
@@ -355,7 +366,7 @@ function edits(w, full, out) {
     }
     for (i = 0; i <= n; ++i) {
         if (full) {
-            for (j = 0; j < 26; ++j)
+            for (j = 0; j < ALPHABET.length; ++j)
                 out.push(w.slice(0, i) + ALPHABET[j] + w.slice(i))
         } else if (i > 0) {
             out.push(w.slice(0, i) + w[i - 1] + w.slice(i))
@@ -494,10 +505,15 @@ function suggest(typed) {
                  items: r.items.map(function (it) { return pre + it }) }
     }
     var known = isKnown(lw)
-    var mixedCase = /[A-Z]/.test(typed.slice(1)) && typed !== typed.toUpperCase()
+    var mixedCase = hasCapital(typed.slice(1)) && typed !== typed.toUpperCase()
     var corr = []
-    if (lw.length >= 2 && (!known || (rank[lw] > 8000 && userCount(lw) < 2)))
-        corr = corrections(lw, maxCost(lw.length))
+    // A rare word in the list may still be a typo of a common one. In Russian, where most
+    // of the list is rare forms of words, only a single slip is ("пожалуста" -> "пожалуйста",
+    // but "елка" stays: it is no typo of "пока").
+    var rare = known && rank[lw] > 8000 && userCount(lw) < 2
+    if (lw.length >= 2 && (!known || rare))
+        corr = corrections(lw, rare && G.get(lang).correctRare === false ? Math.min(1.0, maxCost(lw.length))
+                                                                         : maxCost(lw.length))
 
     var comp = completions(lw, 4)
     // An unfinished word ("hel") that leads to common words is not a typo.

@@ -131,6 +131,30 @@ Item {
         check("French: emoji search (coeur)", L.searchEmoji("coeur", 10, "fr").indexOf("❤️") >= 0,
               L.searchEmoji("coeur", 10, "fr"))
 
+        // --- Russian --------------------------------------------------------------------
+        var ru = L.keysFor("letters", "ru", false)
+        check("Russian: the iPhone's ЙЦУКЕН rows (11, 11, 9)",
+              row(ru, 0) === "йцукенгшщзх" && row(ru, 1) === "фывапролджэ" && row(ru, 2) === "ячсмитьбю",
+              row(ru, 0) + "|" + row(ru, 1) + "|" + row(ru, 2))
+        var ruKey = function (c) { return ru.filter(function (k) { return k.ch === c })[0] }
+        check("Russian: ё on a long-pressed е, ъ on ь, as on the iPhone",
+              ruKey("е").accents === "ёӗєђē" && ruKey("ь").accents === "ъӏҍ", ruKey("е").accents + " " + ruKey("ь").accents)
+        check("Russian: the letters key reads АБВ on the numbers page",
+              L.keysFor("numbers", "ru", false).some(function (k) { return k.type === "mode" && k.label === "АБВ" }), "")
+        check("other languages keep ABC",
+              L.keysFor("numbers", "de", false).some(function (k) { return k.type === "mode" && k.label === "ABC" }), "")
+        use("ru")
+        check("Russian: a typo (спасибл -> спасибо)", auto("спасибл") === "спасибо", P.suggest("спасибл"))
+        check("Russian: a missing letter (привт -> привет)", auto("привт") === "привет", P.suggest("привт"))
+        check("Russian: a missing й (пожалуста -> пожалуйста)", auto("пожалуста") === "пожалуйста", P.suggest("пожалуста"))
+        check("Russian: a rare real word is not changed (елка)", auto("елка") === "", P.suggest("елка"))
+        check("Russian: еще and ещё are both words", auto("еще") === "" && auto("ещё") === "", P.suggest("еще"))
+        check("Russian: ещ offers еще and ещё", P.suggest("ещ").items.indexOf("ещё") >= 0, P.suggest("ещ").items)
+        check("Russian: sentence start offers Я", P.next("", true)[0] === "Я", P.next("", true))
+        check("Russian: swipe (привет)", swipe("привет") === "привет", swipe("привет"))
+        check("Russian: emoji search (пицца, сердце)", L.searchEmoji("пицца", 3, "ru")[0] === "🍕"
+              && L.searchEmoji("сердце", 3, "ru")[0] === "❤️", L.searchEmoji("сердце", 3, "ru"))
+
         // --- the others -----------------------------------------------------------------
         use("es")
         check("Spanish: ñ (manana -> mañana)", auto("manana") === "mañana", P.suggest("manana"))

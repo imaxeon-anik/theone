@@ -475,10 +475,10 @@ Rectangle {
             return
         }
         var run = /\S*$/.exec(before)[0]
-        var tok = /[A-Za-z\u00C0-\u024F']*$/.exec(run)[0].replace(/^'+/, "")
+        var tok = /[A-Za-z\u00C0-\u024F\u0400-\u04FF']*$/.exec(run)[0].replace(/^'+/, "")
         var glued = tok.length < run.length
-                && /[0-9A-Za-z\u00C0-\u024F@#_&$%*+=<>\\\/]/.test(run.charAt(run.length - tok.length - 1))
-        var broken = glued || /^[0-9A-Za-z\u00C0-\u024F]/.test(after || "")
+                && /[0-9A-Za-z\u00C0-\u024F\u0400-\u04FF@#_&$%*+=<>\\\/]/.test(run.charAt(run.length - tok.length - 1))
+        var broken = glued || /^[0-9A-Za-z\u00C0-\u024F\u0400-\u04FF]/.test(after || "")
         recent = before.slice(-4)
         var newWord = broken ? "" : tok
         if (newWord === word && broken === brokenWord)
@@ -488,7 +488,7 @@ Rectangle {
         rejected = ""
         lastCorrection = null
         swiped = null
-        var pm = /([A-Za-z\u00C0-\u024F']+)[\s,;:]*$/.exec(before.slice(0, before.length - run.length))
+        var pm = /([A-Za-z\u00C0-\u024F\u0400-\u04FF']+)[\s,;:]*$/.exec(before.slice(0, before.length - run.length))
         prevWord = pm ? pm[1] : ""
     }
 
@@ -803,7 +803,7 @@ Rectangle {
         // Upper case with caps lock, a capital after shift or at a sentence start.
         var cap = shiftState === 2 ? "AA" : shiftState === 1 ? "A" : ""
         var items = res.map(function (r) { return P.display(r.w, cap) })
-        var lead = !overSelection && /[0-9A-Za-z\u00C0-\u024F.,!?;:)]$/.test(recent) ? " " : ""
+        var lead = !overSelection && /[0-9A-Za-z\u00C0-\u024F\u0400-\u04FF.,!?;:)]$/.test(recent) ? " " : ""
         commit(lead + items[0], 0, 0)
         lastCorrection = null
         rejected = ""
@@ -857,7 +857,7 @@ Rectangle {
         if (swiped && !/^[.,!?;:)"]$/.test(t))
             swiped = null
         if (isLetter(t) || (t === "'" && word !== "")) {
-            if (word === "" && /[0-9A-Za-z\u00C0-\u024F]$/.test(recent))
+            if (word === "" && /[0-9A-Za-z\u00C0-\u024F\u0400-\u04FF]$/.test(recent))
                 brokenWord = true
             commit(t, 0, 0)
             if (!brokenWord)

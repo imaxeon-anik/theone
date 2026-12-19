@@ -124,21 +124,21 @@ function keysFor(page, lang, multi, compact, emoji, padStrip) {
     compact = compact === true
     emoji = emoji !== false
     if (page === "numpad" || page === "phonepad")
-        return finish(padKeys(page === "phonepad", padStrip === true ? BAND[0][0] : 0), lang)
+        return finish(padKeys(page === "phonepad", padStrip === true ? BAND[0][0] : 0, G.get(lang).abc || "ABC"), lang)
     if (page === "numbers") {
         keys = charRow("1234567890".split(""), MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["-", "/", ":", ";", "(", ")", "$", "&", "@", "\""], MARGIN, PITCH, KEY_W, 1))
             .concat([{ type: "mode", label: "#+=", target: "symbols", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("ABC", "letters", multi, compact, emoji))
+            .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji))
     } else if (page === "symbols") {
         keys = charRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"], MARGIN, PITCH, KEY_W, 1))
             .concat([{ type: "mode", label: "123", target: "numbers", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("ABC", "letters", multi, compact, emoji))
+            .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji))
     } else {
         var rows = G.get(lang).rows
         keys = letterRow(rows[0].split(""), 0)
@@ -154,7 +154,7 @@ function keysFor(page, lang, multi, compact, emoji, padStrip) {
 // The iOS-style number pad: 1-9 in three columns, then the extra key, 0 and backspace,
 // and a row with ABC and return. phone: + (hold for * and #); else . (hold for , and -).
 // top: the strip above (paste / Cut | Copy), 0 when it is hidden.
-function padKeys(phone, top) {
+function padKeys(phone, top, abc) {
     var w = (REF_W - 2 * MARGIN - 2 * GAP) / 3, keys = []
     for (var n = 1; n <= 9; ++n) {
         var c = String(n)
@@ -167,7 +167,7 @@ function padKeys(phone, top) {
                 pad: true, top: top, plain: true, accents: phone ? "*#" : ",-" })
     keys.push({ type: "char", ch: "0", sub: "", x: MARGIN + w + GAP, w: w, row: 3, pad: true, top: top, accents: "" })
     keys.push({ type: "backspace", x: MARGIN + 2 * (w + GAP), w: w, row: 3, pad: true, top: top, plain: true })
-    keys.push({ type: "mode", label: "ABC", target: "letters", x: MARGIN, w: w, row: 4, pad: true, top: top })
+    keys.push({ type: "mode", label: abc || "ABC", target: "letters", x: MARGIN, w: w, row: 4, pad: true, top: top })
     keys.push({ type: "return", x: MARGIN + w + GAP, w: 2 * w + GAP, row: 4, pad: true, top: top })
     return keys
 }
