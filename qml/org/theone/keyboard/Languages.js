@@ -3,12 +3,15 @@
 // theOne's keyboard languages.
 //   rows:     the three rows of letters (iOS layouts: QWERTZ, AZERTY, extra letters)
 //   accents:  long-press letters that differ from Layouts.js ACCENTS, in iOS order
+//   abc:      the letters key's label on the number and symbol pages (default "ABC")
+//   correctRare: false: a rare word of the list is only corrected for a single slip
+//             (Russian: most forms of a word are rare, so "елка" must not become "пока")
 //   start:    words offered at the start of a sentence; mid: after a word
 // English is built in (Words.js, EmojiNames.js); every other language's word list and
 // emoji names are loaded from lang/<code>.qml the first time it is used.
 // The build scripts have their own table in scripts/languages.py.
 
-var ORDER = ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi"]
+var ORDER = ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi", "ru"]
 
 var QWERTY = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
 
@@ -43,7 +46,12 @@ var LANGS = {
           start: ["jeg", "det", "vi"], mid: ["og", "å", "i"] },
     fi: { name: "Suomi", rows: ["qwertyuiopå", "asdfghjklöä", "zxcvbnm"],
           accents: { "ä": "æ", "ö": "ø" },
-          start: ["minä", "se", "me"], mid: ["ja", "on", "että"] }
+          start: ["minä", "se", "me"], mid: ["ja", "on", "että"] },
+    // Russian: the iPhone's ЙЦУКЕН keyboard, with its long-press letters (ё on е, ъ on ь;
+    // the others are for other Cyrillic languages, as on the iPhone).
+    ru: { name: "Русский", rows: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
+          accents: { "е": "ёӗєђē", "ь": "ъӏҍ" }, abc: "АБВ", correctRare: false,
+          start: ["я", "это", "мы"], mid: ["и", "в", "не"] }
 }
 
 function get(code) {

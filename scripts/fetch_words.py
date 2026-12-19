@@ -199,7 +199,7 @@ for code in codes:
         parts = line.split()
         if len(parts) == 2:
             counts[parts[0]] = int(parts[1])
-    bad = typos(counts, titles, lang)
+    bad = typos(counts, titles, lang) if lang.get("typos", True) else []
     with open(os.path.join(DATA, code + "_typos.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(bad) + "\n")
     print("%s: %d words, %d written with a capital, %d typos" % (code, len(words), len(cased), len(bad)))

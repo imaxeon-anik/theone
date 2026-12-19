@@ -30,7 +30,7 @@ the emoji are Google's Noto Emoji.
   it and return to the letters, as on iOS
 - An iOS-style number pad in number and phone fields (hold `.` for `,` and `-`, hold `+` for `*` `#`)
 - Emoji search: tap **Search Emoji** on the emoji page and type a word ("pizza", "heart")
-- Eleven languages, each with its own keys, suggestions, autocorrect, learned words
+- Twelve languages, each with its own keys, suggestions, autocorrect, learned words
   and emoji search (see [Languages](#languages)); a globe key (or, in the compact layout, a
   swipe on the space bar) switches between the ones you turn on. With one language, as in
   the pictures above, there is no globe key
@@ -132,8 +132,8 @@ number fields.
 ## Languages
 
 English, Deutsch, Français, Español, Italiano, Português (Brasil), Nederlands, Svenska,
-Dansk, Norsk bokmål and Suomi. Turn on the ones you write in under **Settings → System →
-theOne keyboard → Languages**, or:
+Dansk, Norsk bokmål, Suomi and Русский. Turn on the ones you write in under **Settings →
+System → theOne keyboard → Languages**, or:
 
 ```bash
 theone-keyboard languages en,de,fr
@@ -146,10 +146,11 @@ or right on the space bar instead.
 
 Each language has the iPhone's layout for it: QWERTZ with ü, ö and ä for German, AZERTY
 with an apostrophe key for French, ñ for Spanish, å, ä and ö (or æ and ø) for the Nordic
-languages. Suggestions and autocorrect add missing accents ("tres" → "très", "nao" →
-"não"), capitalise German nouns ("haus" → "Haus"), and leave French and Italian
-elisions alone ("l'école"). Swipe typing uses the language's keys, and emoji search
-understands its words as well as English ones ("herz", "cœur").
+languages, ЙЦУКЕН with ё on a held е and ъ on a held ь for Russian. Suggestions and
+autocorrect add missing accents ("tres" → "très", "nao" → "não"), capitalise German nouns
+("haus" → "Haus"), and leave French and Italian elisions alone ("l'école"). Swipe typing
+uses the language's keys, and emoji search understands its words as well as English ones
+("herz", "cœur").
 
 ## Troubleshooting
 

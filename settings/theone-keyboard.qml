@@ -12,10 +12,11 @@ Page {
     property bool switching: false
     readonly property var modes: ["off", "silica"]
     // The keyboard's languages (its own table is Languages.js in the keyboard module).
-    readonly property var languageCodes: ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi"]
+    readonly property var languageCodes: ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi", "ru"]
     readonly property var languageNames: ({
         en: "English", de: "Deutsch", fr: "Français", es: "Español", it: "Italiano",
-        pt: "Português (Brasil)", nl: "Nederlands", sv: "Svenska", da: "Dansk", nb: "Norsk bokmål", fi: "Suomi"
+        pt: "Português (Brasil)", nl: "Nederlands", sv: "Svenska", da: "Dansk", nb: "Norsk bokmål", fi: "Suomi",
+        ru: "Русский"
     })
     readonly property var enabledLanguages: {
         var out = [], parts = String(languages.value).split(",")

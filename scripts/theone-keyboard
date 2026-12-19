@@ -166,7 +166,7 @@ emoji)
     ;;
 languages)
     KEY=/apps/theone-keyboard/languages
-    ALL="en de fr es it pt nl sv da nb fi"
+    ALL="en de fr es it pt nl sv da nb fi ru"
     case "${2:-}" in
     "")
         v=$(dconf read "$KEY" 2>/dev/null | tr -d "'")

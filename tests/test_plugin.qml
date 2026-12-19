@@ -919,6 +919,50 @@ Item {
                   text() === "Don't ", JSON.stringify(text()))
             clearText()
         },
+        // Russian: Cyrillic words are words (capitals, autocorrect, the text before the cursor).
+        function () {
+            var st = kb.storeLoader.item
+            var langs = st.languages, lang = kb.language
+            st.languages = "en,ru"
+            kb.setLanguage("ru")
+            clearText()
+            "привт".split("").forEach(tapChar)
+            tapType("space")
+            check("Russian: a capital at the start and autocorrect (привт -> Привет)", text() === "Привет ",
+                  JSON.stringify(text()))
+            // A word already in the field before the cursor is continued and corrected.
+            clearText()
+            MInputMethodQuick.surroundingText = "мы спсиб"
+            MInputMethodQuick.cursorPosition = 8
+            loader.item.syncContext(true)
+            tapChar("о")
+            tapType("space")
+            check("Russian: a word before the cursor is picked up (спсибо -> спасибо)", text() === "мы спасибо ",
+                  JSON.stringify(text()))
+            // A Cyrillic word with a capital inside keeps it once learned (typed twice).
+            clearText()
+            for (var v = 0; v < 2; ++v) {
+                "мы".split("").forEach(tapChar)
+                tapType("space")
+                kb.shiftState = 1
+                tapChar("в")
+                kb.shiftState = 1
+                "контакте".split("").forEach(tapChar)
+                tapType("space")
+            }
+            "мы".split("").forEach(tapChar)
+            tapType("space")
+            "вконтакте".split("").forEach(tapChar)
+            tapType("space")
+            check("Russian: a mixed spelling (ВКонтакте) is learned", /мы ВКонтакте $/.test(text()), JSON.stringify(text()))
+            tapType("mode")
+            check("Russian: the numbers page has АБВ", keyFor(function (k) { return k.type === "mode" && k.label === "АБВ" }) !== null,
+                  kb.page)
+            kb.page = "letters"
+            kb.setLanguage(lang)
+            st.languages = langs
+            clearText()
+        },
         // A word typed in capitals is not learned in capitals: "IS" must not turn "is" into "IS".
         function () {
             clearText()

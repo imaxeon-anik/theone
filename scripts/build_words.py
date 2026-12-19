@@ -123,7 +123,10 @@ def build_language(code):
         for line in open(path, encoding="utf-8"):
             counts.pop(line.strip(), None)      # "nao": autocorrect makes it "não"
     ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
-    latin = lambda w: all(ord(ch) < 0x250 for ch in w)
+    if LANGS[code].get("script") == "cyrillic":
+        latin = lambda w: all(0x400 <= ord(ch) <= 0x4FF for ch in w)   # Cyrillic words only
+    else:
+        latin = lambda w: all(ord(ch) < 0x250 for ch in w)
     shown, elisions = [], []
     for i, (w, c) in enumerate(ranked):
         if not latin(w):
