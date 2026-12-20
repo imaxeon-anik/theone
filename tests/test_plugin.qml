@@ -5,13 +5,20 @@ import QtQuick 2.6
 import com.meego.maliitquick 1.0
 import Sailfish.Silica 1.0
 import QtFeedback 5.0
+import "../qml/org/theone/keyboard/LearnedDb.js" as D
 
 Item {
     id: t
     width: 1080
     height: 2520
 
-    Loader { id: loader; source: "../plugin/theone.qml" }
+    // Each run starts with an empty learned-words database (it is kept between runs).
+    Loader { id: loader }
+    Component.onCompleted: {
+        D.clear()
+        D.setMeta("forget", "")
+        loader.source = "../plugin/theone.qml"
+    }
     readonly property var kb: loader.item ? loader.item.children[0].children[0] : null
     property int failures: 0
     property int vibrations: 0   // the pulse count before holding backspace
@@ -157,6 +164,8 @@ Item {
         kb.startTouch(7, x, y)
         kb.endTouch(7, x, y, false)
     }
+    // What a restart does to the learned words: read them again from the database.
+    function reloadLearned() { kb.loadLearned() }
     function clearText() {
         MInputMethodQuick.surroundingText = ""
         MInputMethodQuick.cursorPosition = 0
@@ -683,11 +692,9 @@ Item {
             "madchen".split("").forEach(tapChar)
             tapType("space")
             check("German autocorrect: Madchen -> Mädchen", text() === "Mädchen ", JSON.stringify(text()))
-            kb.flush()
             check("German words are learned into their own store",
-                  kb.storeLoader.item.learned("de").indexOf("mädchen") >= 0
-                    && kb.storeLoader.item.learned("en").indexOf("mädchen") < 0,
-                  kb.storeLoader.item.learned("de"))
+                  kb.savedLearned("de").w["mädchen"] > 0 && !kb.savedLearned("en").w["mädchen"],
+                  JSON.stringify(kb.savedLearned("de").w))
             kb.startTouch(5, 60 * kb.sx, 437 * kb.sy)      // hold the globe key
             kb.holdKey(5)        // what the hold timer does (it can lose the race with this test's timer)
         },
@@ -974,18 +981,83 @@ Item {
             check("a mixed spelling (iPhone) is still learned", /my iPhone $/.test(text()), JSON.stringify(text()))
             // A capitals spelling stored before the fix is ignored.
             kb.flush()
-            var st = kb.storeLoader.item
-            var d = JSON.parse(st.learned("en") || "{}")
-            d.w = d.w || {}; d.f = d.f || {}; d.b = d.b || {}
-            d.w["is"] = 9
-            d.f["is"] = "IS"
-            st.setLearned("en", JSON.stringify(d))
+            D.save("en", { words: [{ word: "is", count: 9, spelling: "IS" }], pairs: [] })
+            kb.loadLearned()
             clearText()
             "it".split("").forEach(tapChar)
             tapType("space")
             "is".split("").forEach(tapChar)
             tapType("space")
             check("an IS stored before the fix is ignored", text() === "It is ", JSON.stringify(text()))
+            clearText()
+        },
+        // Learned words are kept in their own database, not in dconf.
+        function () {
+            var st = kb.storeLoader.item
+            clearText()
+            "sailmate".split("").forEach(tapChar)
+            tapType("space")
+            kb.flush()
+            check("a learned word is saved in the database", kb.savedLearned("en").w["sailmate"] === 1,
+                  JSON.stringify(kb.savedLearned("en").w["sailmate"]))
+            check("nothing is written to dconf", st.learned("en") === "", st.learned("en"))
+            // Only what changed is written: a word changed behind theOne's back stays as it is.
+            D.save("en", { words: [{ word: "zzother", count: 5, spelling: "" }], pairs: [] })
+            "sailmate".split("").forEach(tapChar)
+            tapType("space")
+            kb.flush()
+            var d = kb.savedLearned("en")
+            check("a save writes only the changed words", d.w["sailmate"] === 2 && d.w["zzother"] === 5,
+                  d.w["sailmate"] + " " + d.w["zzother"])
+            check("the pair of words is saved too", (d.b["sailmate"] || {})["sailmate"] === 1, JSON.stringify(d.b["sailmate"]))
+            // Learned words come back from the database (a restart).
+            reloadLearned()
+            clearText()
+            "sailm".split("").forEach(tapChar)
+        },
+        function () {
+            var st = kb.storeLoader.item, d
+            check("learned words come back after a restart", kb.bar.some(function (b) { return b.text.toLowerCase() === "sailmate" }),
+                  JSON.stringify(kb.bar))
+            clearText()
+            // Words kept in dconf before (0.9.8) are moved into the database once; where the
+            // database already has the language's words, it wins.
+            st.setLearned("fr", JSON.stringify({ w: { "château": 3 }, f: {}, b: { "le": { "château": 2 } } }))
+            st.setLearned("de", JSON.stringify({ w: { "spätzle": 3 }, f: {}, b: {} }))
+            kb.migrateLearned()
+            d = kb.savedLearned("fr")
+            check("words in dconf are moved into the database", d.w["château"] === 3 && d.b["le"]["château"] === 2,
+                  JSON.stringify(d))
+            check("and dconf is emptied", st.learned("fr") === "" && st.learned("de") === "", st.learned("fr") + st.learned("de"))
+            // Like a start: the count reaches Settings straight after the words are moved.
+            st.learnedCount = 0
+            kb.publishedCount = -1
+            kb.flush(true)
+            check("the count is published at start, after moving the words", Number(st.learnedCount) === D.count()
+                  && D.count() > 0, st.learnedCount + " " + D.count())
+            check("the database wins over old dconf words", !kb.savedLearned("de").w["spätzle"]
+                  && kb.savedLearned("de").w["mädchen"] > 0, JSON.stringify(kb.savedLearned("de").w))
+            // Settings is told the count when the keyboard hides.
+            kb.flush(true)
+            check("Settings gets the learned-word count", Number(st.learnedCount) === D.count() && D.count() > 2,
+                  st.learnedCount + " " + D.count())
+            // Forget learned words (Settings counts "forget" up).
+            st.forget = Number(st.forget) + 1
+            check("Forget learned words empties the database", D.count() === 0 && Number(st.learnedCount) === 0,
+                  D.count() + " " + st.learnedCount)
+            "sailm".split("").forEach(tapChar)
+        },
+        function () {
+            check("and the keyboard forgets them too", !kb.bar.some(function (b) { return b.text.toLowerCase() === "sailmate" }),
+                  JSON.stringify(kb.bar))
+            clearText()
+            // A Forget made while the keyboard wasn't running is done at the next start.
+            "sailmate".split("").forEach(tapChar)
+            tapType("space")
+            kb.flush()
+            D.setMeta("forget", "old")
+            kb.checkForget()
+            check("a Forget missed while not running is done at start", D.count() === 0, D.count())
             clearText()
         },
         // Custom keys: a row of the user's keys in place of the suggestion bar.

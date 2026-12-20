@@ -11,6 +11,7 @@ Requires: sailfishsilica-qt5
 Requires: dconf
 Requires: nemo-qml-plugin-dbus-qt5
 Requires: jolla-settings
+Requires: qt5-qtdeclarative-import-localstorageplugin
 
 # The last paragraph of the description is metadata for SailfishOS:Chum, see
 # https://github.com/sailfishos-chum/main/blob/main/Metadata.md

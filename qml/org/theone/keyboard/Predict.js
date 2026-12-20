@@ -29,6 +29,8 @@ var elisions = Object.create(null) // "l'", "qu'": joined to the next word (Fren
 // Learned data: w = word counts, f = display forms ("iPhone"), b = bigrams {prev: {next: n}}.
 var user = { w: {}, f: {}, b: {} }
 var dirty = false
+// What changed since the last takeChanges(): words and "prev\nnext" pairs to write.
+var changed = { w: {}, b: {} }
 
 function register(code, data) {
     sources[code] = data
@@ -45,17 +47,18 @@ function use(code) {
         return
     saved[lang] = { ready: ready, words: words, rank: rank, hidden: hidden, bareOf: bareOf,
                     foldMap: foldMap, sorted: sorted, cased: cased, elisions: elisions,
-                    user: user, dirty: dirty, KEYPOS: KEYPOS, NEAR: NEAR }
+                    user: user, dirty: dirty, changed: changed, KEYPOS: KEYPOS, NEAR: NEAR }
     lang = code
     var s = saved[code]
     if (s) {
         ready = s.ready; words = s.words; rank = s.rank; hidden = s.hidden; bareOf = s.bareOf
         foldMap = s.foldMap; sorted = s.sorted; cased = s.cased; elisions = s.elisions
-        user = s.user; dirty = s.dirty; KEYPOS = s.KEYPOS; NEAR = s.NEAR
+        user = s.user; dirty = s.dirty; changed = s.changed; KEYPOS = s.KEYPOS; NEAR = s.NEAR
     } else {
         ready = false; words = []; rank = Object.create(null); hidden = Object.create(null)
         bareOf = []; foldMap = Object.create(null); sorted = []; cased = Object.create(null)
         elisions = Object.create(null); user = { w: {}, f: {}, b: {} }; dirty = false
+        changed = { w: {}, b: {} }
         KEYPOS = keyPositions(code); NEAR = nearMap(KEYPOS)
     }
 }
@@ -111,19 +114,49 @@ function init() {
 
 // --- learned words ---------------------------------------------------------------------
 
-function load(json) {
+// data: { w, f, b } (LearnedDb.load) or the same as JSON.
+function load(data) {
     try {
-        var d = JSON.parse(json)
+        var d = typeof data === "string" ? JSON.parse(data) : data
         user = { w: d.w || {}, f: d.f || {}, b: d.b || {} }
     } catch (e) {
         user = { w: {}, f: {}, b: {} }
     }
+    dirty = false
+    changed = { w: {}, b: {} }
 }
 
 function dump() {
     prune()
     dirty = false
+    changed = { w: {}, b: {} }
     return JSON.stringify(user)
+}
+
+// What changed since the last call, for LearnedDb.save(): a count of 0 means deleted.
+function takeChanges() {
+    prune()
+    var out = { words: [], pairs: [] }
+    for (var lw in changed.w)
+        out.words.push({ word: lw, count: userCount(lw), spelling: user.f[lw] || "" })
+    for (var k in changed.b) {
+        var i = k.indexOf("\n"), prev = k.slice(0, i), next = k.slice(i + 1)
+        var n = user.b.hasOwnProperty(prev) ? (user.b[prev][next] || 0) : 0
+        out.pairs.push({ prev: prev, next: next, count: n })
+    }
+    dirty = false
+    changed = { w: {}, b: {} }
+    return out
+}
+
+// Forget learned words: every language's, also those kept in memory for a switch back.
+function forgetAll() {
+    for (var code in saved) {
+        saved[code].user = { w: {}, f: {}, b: {} }
+        saved[code].dirty = false
+        saved[code].changed = { w: {}, b: {} }
+    }
+    load({})
 }
 
 function prune() {
@@ -133,13 +166,17 @@ function prune() {
             if (user.w[keys[i]] < 2) {
                 delete user.w[keys[i]]
                 delete user.f[keys[i]]
+                changed.w[keys[i]] = true
             }
     var prevs = Object.keys(user.b)
     if (prevs.length > 3000)
         for (var j = 0; j < prevs.length; ++j) {
             var nexts = user.b[prevs[j]], total = 0
             for (var n in nexts) total += nexts[n]
-            if (total < 2) delete user.b[prevs[j]]
+            if (total < 2) {
+                for (n in nexts) changed.b[prevs[j] + "\n" + n] = true
+                delete user.b[prevs[j]]
+            }
         }
 }
 
@@ -181,7 +218,9 @@ function learn(word, prev, strong) {
         if (!user.b.hasOwnProperty(lp))
             user.b[lp] = {}
         user.b[lp][lw] = (user.b[lp][lw] || 0) + 1
+        changed.b[lp + "\n" + lw] = true
     }
+    changed.w[lw] = true
     dirty = true
 }
 

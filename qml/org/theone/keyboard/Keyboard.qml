@@ -3,6 +3,7 @@ import "Layouts.js" as L
 import "Predict.js" as P
 import "Swipe.js" as S
 import "Languages.js" as G
+import "LearnedDb.js" as D
 
 // theOne keyboard surface. Knows nothing about Maliit: it emits signals and the
 // plugin entry file (theone.qml) forwards them to the input method server.
@@ -522,9 +523,8 @@ Rectangle {
         }
     }
 
-    // What theOne last wrote to dconf for the language in use, to tell its own saves from
-    // outside changes (Settings -> theOne keyboard -> Forget learned words).
-    property string savedLearned: ""
+    // The learned-word count Settings was last told (dconf): updated when the keyboard hides.
+    property int publishedCount: -1
 
     // Diagnostics, off unless `theone-keyboard debug on`. Shows up in the journal.
     readonly property bool debug: store.item ? store.item.debug === true : false
@@ -533,16 +533,57 @@ Rectangle {
             console.warn("theOne: " + msg)
     }
 
-    function flush() {
-        if (store.item && P.dirty) {
-            savedLearned = P.dump()
-            store.item.setLearned(language, savedLearned)
+    // Write the words learned since the last save (every few seconds while typing, and on
+    // a language switch). publish: also tell Settings the count (when the keyboard hides;
+    // a dconf write, so not on every save).
+    function flush(publish) {
+        if (store.item && P.dirty)
+            D.save(language, P.takeChanges())
+        if (publish && store.item) {
+            var n = D.count()
+            if (n !== publishedCount) {
+                publishedCount = n
+                if (Number(store.item.learnedCount) !== n)
+                    store.item.learnedCount = n
+            }
         }
     }
 
     function loadLearned() {
-        savedLearned = store.item ? store.item.learned(language) : ""
-        P.load(savedLearned)
+        P.load(D.load(language))
+    }
+
+    // Learned words kept in dconf until 0.9.8: into the database, then out of dconf.
+    function migrateLearned() {
+        for (var i = 0; i < G.ORDER.length; ++i) {
+            var v = store.item.learned(G.ORDER[i])
+            if (v !== "" && D.importJson(G.ORDER[i], v))
+                store.item.setLearned(G.ORDER[i], "")
+        }
+    }
+
+    // Settings -> Forget learned words counts /apps/theone-keyboard/forget up. The database
+    // remembers the last request handled, so one made while the keyboard wasn't running
+    // is handled at the next start.
+    function checkForget() {
+        var f = String(store.item.forget), seen = D.getMeta("forget")
+        if (seen === "")
+            D.setMeta("forget", f)                // a new database: nothing to forget
+        if (seen === "" || f === seen)
+            return
+        D.clear()
+        D.setMeta("forget", f)
+        P.forgetAll()
+        publishedCount = 0
+        if (Number(store.item.learnedCount) !== 0)
+            store.item.learnedCount = 0
+        updateBar()
+    }
+
+    // A language's learned words as saved (tests).
+    function savedLearned(code) {
+        flush()
+        return D.load(code)
     }
 
     // Other languages' word lists and emoji names are loaded on first use (lang/<code>.qml).
@@ -1438,6 +1479,9 @@ Rectangle {
         id: store
         source: "Store.qml"
         onLoaded: {
+            kb.checkForget()
+            kb.migrateLearned()
+            kb.flush(true)          // Settings shows the count of moved words before the keyboard first hides
             var want = String(item.language)
             kb.setLanguage(kb.languages.indexOf(want) >= 0 ? want : kb.languages[0], true)
             barTimer.restart()
@@ -1446,16 +1490,7 @@ Rectangle {
 
     Connections {
         target: store.item
-        onLearnedChanged: {
-            if (code !== kb.language)
-                return
-            var v = store.item.learned(code)
-            if (v !== kb.savedLearned) {
-                kb.savedLearned = v
-                P.load(v)
-                kb.updateBar()
-            }
-        }
+        onForgetChanged: kb.checkForget()
     }
 
     Timer {

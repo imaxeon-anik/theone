@@ -36,11 +36,14 @@ Page {
         }
         languages.value = list.join(",")
     }
-    // Learned words of every language: one dconf key each (.../learned is English).
-    property int learnedRevision: 0
+    // Learned words are in the keyboard's own database, which this page can't open: the
+    // keyboard puts their count in dconf, and Forget counts .../forget up for it to act on.
+    // Words still in the old dconf keys (until 0.9.8, before the keyboard moved them) count
+    // too, and Forget empties those keys as well.
+    property int legacyRevision: 0
     readonly property int learnedCount: {
-        learnedRevision
-        var n = 0
+        legacyRevision
+        var n = Number(learnedCountValue.value) || 0
         for (var i = 0; i < learnedValues.count; ++i) {
             try {
                 n += Object.keys(JSON.parse(String(learnedValues.objectAt(i).value)).w || {}).length
@@ -50,6 +53,8 @@ Page {
         return n
     }
     function forgetLearned() {
+        forgetValue.value = (Number(forgetValue.value) || 0) + 1
+        learnedCountValue.value = 0
         for (var i = 0; i < learnedValues.count; ++i)
             learnedValues.objectAt(i).value = ""
     }
@@ -168,14 +173,24 @@ Page {
         defaultValue: "en"
     }
 
+    ConfigurationValue {
+        id: learnedCountValue
+        key: "/apps/theone-keyboard/learned-count"
+        defaultValue: 0
+    }
+    ConfigurationValue {
+        id: forgetValue
+        key: "/apps/theone-keyboard/forget"
+        defaultValue: 0
+    }
     Instantiator {
         id: learnedValues
         model: page.languageCodes
-        onObjectAdded: page.learnedRevision++
+        onObjectAdded: page.legacyRevision++
         delegate: ConfigurationValue {
             key: modelData === "en" ? "/apps/theone-keyboard/learned" : "/apps/theone-keyboard/learned-" + modelData
             defaultValue: ""
-            onValueChanged: page.learnedRevision++
+            onValueChanged: page.legacyRevision++
         }
     }
 

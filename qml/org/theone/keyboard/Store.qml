@@ -3,8 +3,9 @@ import QtQml 2.2
 import Nemo.Configuration 1.0
 import "Languages.js" as G
 
-// Settings and learned words, kept in dconf between restarts. Loaded by Keyboard.qml
-// through a Loader so the keyboard still runs where Nemo.Configuration is missing.
+// Settings, kept in dconf between restarts. Loaded by Keyboard.qml through a Loader so the
+// keyboard still runs where Nemo.Configuration is missing. Learned words are in their own
+// database (LearnedDb.js); dconf only has their count and the Forget requests, for Settings.
 Item {
     id: store
     property alias ambience: amb.value   // "off", "accent" or "full"
@@ -98,8 +99,21 @@ Item {
         defaultValue: "en"
     }
 
-    // Learned words, one dconf key per language: .../learned (English), .../learned-de, ...
-    signal learnedChanged(string code)
+    property alias learnedCount: lc.value  // how many words are learned (Settings shows it)
+    ConfigurationValue {
+        id: lc
+        key: "/apps/theone-keyboard/learned-count"
+        defaultValue: 0
+    }
+    property alias forget: fg.value        // Settings counts it up for Forget learned words
+    ConfigurationValue {
+        id: fg
+        key: "/apps/theone-keyboard/forget"
+        defaultValue: 0
+    }
+
+    // Learned words as they were kept until 0.9.8, one JSON string per language
+    // (.../learned for English, .../learned-de, ...). Read once into the database, then emptied.
     function learned(code) {
         var i = G.ORDER.indexOf(code)
         var o = i >= 0 ? learnedValues.objectAt(i) : null
@@ -117,7 +131,6 @@ Item {
         delegate: ConfigurationValue {
             key: modelData === "en" ? "/apps/theone-keyboard/learned" : "/apps/theone-keyboard/learned-" + modelData
             defaultValue: ""
-            onValueChanged: store.learnedChanged(modelData)
         }
     }
 }

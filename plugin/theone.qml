@@ -138,7 +138,7 @@ Item {
                 settle.restart()
             } else {
                 keyboard.endAllTouches()
-                keyboard.flush()
+                keyboard.flush(true)
             }
             root.updateRegion()
         }

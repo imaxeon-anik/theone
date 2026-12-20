@@ -23,8 +23,9 @@ the emoji are Google's Noto Emoji.
   has text (hold it to clear the clipboard), and **Cut** and **Copy** while text is selected
 - Autocorrect on space, punctuation and return; backspace right after a correction
   undoes it, and the keyboard then keeps that word
-- Learns your words and which word tends to follow which (kept in dconf at
-  `/apps/theone-keyboard/learned`)
+- Learns your words and which word tends to follow which, kept in a small SQLite database
+  under `~/.local/share/maliit-server/` (words learned with 0.9.8 or earlier are moved there
+  from dconf the first time the new version starts)
 - No suggestions or autocorrect in password, URL, e-mail and number fields
 - Number (`123`), symbol (`#+=`) and emoji pages; slide from `123` onto a symbol and let go to type
   it and return to the letters, as on iOS
