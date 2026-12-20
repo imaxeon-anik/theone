@@ -204,7 +204,10 @@ Word lists: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by
 Hermit Dave, built from OpenSubtitles 2018, licensed CC BY-SA 4.0. `data/<code>_50k.txt`
 are the original files. Which words take a capital and which unaccented spellings are
 typos comes from [Wiktionary](https://www.wiktionary.org/) page titles and categories,
-also CC BY-SA 4.0 (`data/<code>_cased.txt`, `data/<code>_typos.txt`). `Words.js` and
+also CC BY-SA 4.0 (`data/<code>_cased.txt`, `data/<code>_typos.txt`). English misspellings
+(`data/en_typos.txt`) start from Wikipedia's
+[Lists of common misspellings/For machines](https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings/For_machines),
+CC BY-SA 4.0. `Words.js` and
 `lang/<code>_words.js` are derived from these and carry the same licence.
 
 Emoji pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) 3D set by Google,
