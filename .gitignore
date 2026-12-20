@@ -4,3 +4,4 @@ preview/out/
 preview/local/
 data/.categories-*.json
 __pycache__/
+.env
