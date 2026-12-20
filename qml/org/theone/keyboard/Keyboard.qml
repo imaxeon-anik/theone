@@ -128,7 +128,16 @@ Rectangle {
     property bool emojiSearch: false
     property string searchText: ""
     readonly property var searchResults: emojiSearch ? L.searchEmoji(searchText, 60, language) : []
-    onPageChanged: if (page === "emoji") emojiSearch = false
+    // Emoji tapped most, rebuilt when the emoji page opens. Empty until the first one.
+    property var recentEmoji: []
+    onPageChanged: {
+        if (page !== "emoji")
+            return
+        emojiSearch = false
+        recentEmoji = L.topEmoji(D.emojiRows())
+        if (recentEmoji.length > 0)
+            emojiGrid.positionViewAtIndex(0, GridView.Beginning)
+    }
     property int shiftState: 0             // 0 off, 1 next letter, 2 caps lock
     property bool autoShifted: false
     property bool trackpad: false
@@ -681,6 +690,11 @@ Rectangle {
         searchText = ""
         page = "letters"
         emojiSearch = true
+    }
+
+    // A tap in the grid or the search. The most-used group picks it up next time the page opens.
+    function noteEmoji(e) {
+        D.noteEmoji(e)
     }
 
     // Leave the search: Done goes on to typing, the emoji key back to the emoji page.
@@ -1884,7 +1898,7 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { kb.buzz(); kb.typeText(modelData, true) }
+                    onClicked: { kb.buzz(); kb.noteEmoji(modelData); kb.typeText(modelData, true) }
                 }
             }
             onModelChanged: positionViewAtBeginning()
@@ -2018,7 +2032,7 @@ Rectangle {
         id: emojiPage
         anchors.fill: parent
         visible: kb.page === "emoji"
-        readonly property var emojiData: L.emojiList()
+        readonly property var emojiData: L.emojiPage(kb.recentEmoji, kb.compact ? 4 : 5)
         readonly property real lift: kb.compact ? L.REF_H - L.COMPACT_H : 0   // compact: shorter page
 
         Rectangle {
@@ -2068,6 +2082,8 @@ Rectangle {
             delegate: Item {
                 width: emojiGrid.cellWidth
                 height: emojiGrid.cellHeight
+                // A blank finishes the most-used column. It is not an emoji.
+                readonly property bool gap: modelData === ""
                 Image {
                     id: pic
                     anchors.centerIn: parent
@@ -2077,11 +2093,12 @@ Rectangle {
                     sourceSize.height: 72
                     asynchronous: true
                     smooth: true
-                    source: L.emojiFile(modelData)
+                    visible: !gap
+                    source: gap ? "" : L.emojiFile(modelData)
                 }
                 Text {
                     // Only when there is no picture for it.
-                    visible: pic.status === Image.Error
+                    visible: !gap && pic.status === Image.Error
                     anchors.centerIn: parent
                     text: modelData
                     font.pixelSize: 40 * kb.unit
@@ -2089,7 +2106,8 @@ Rectangle {
                 // On click, not press, so scrolling the grid doesn't vibrate.
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { kb.buzz(); kb.typeText(modelData) }
+                    enabled: !gap
+                    onClicked: { kb.buzz(); kb.noteEmoji(modelData); kb.typeText(modelData) }
                 }
             }
         }
@@ -2116,15 +2134,28 @@ Rectangle {
             y: (416 - emojiPage.lift) * kb.sy
             spacing: 14 * kb.sx
             Repeater {
-                model: L.EMOJI.length
-                delegate: Image {
+                model: emojiPage.emojiData.recent ? L.EMOJI.length + 1 : L.EMOJI.length
+                delegate: Item {
                     width: 28 * kb.unit
                     height: width
-                    sourceSize.width: 72
-                    sourceSize.height: 72
-                    smooth: true
-                    source: L.emojiFile(L.EMOJI[index].icon)
-                    opacity: 0.75
+                    readonly property bool clock: emojiPage.emojiData.recent && index === 0
+                    Icon {
+                        visible: clock
+                        anchors.centerIn: parent
+                        name: "clock"
+                        scaleFactor: kb.unit
+                        color: kb.textColor
+                        opacity: 0.75
+                    }
+                    Image {
+                        visible: !clock
+                        anchors.fill: parent
+                        sourceSize.width: 72
+                        sourceSize.height: 72
+                        smooth: true
+                        opacity: 0.75
+                        source: clock ? "" : L.emojiFile(L.EMOJI[index - (emojiPage.emojiData.recent ? 1 : 0)].icon)
+                    }
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -6 * kb.unit

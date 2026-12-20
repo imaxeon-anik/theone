@@ -245,6 +245,44 @@ function emojiList() {
     return { all: all, starts: starts }
 }
 
+// Most used, for the front of the emoji page. Highest count first, and the one
+// used last when the counts match. 30 fills the iPhone's first screen; here it
+// stays on the first screen with the smileys still in view.
+var EMOJI_TOP = 30
+function topEmoji(rows) {
+    var list = []
+    for (var i = 0; i < rows.length; ++i)
+        if (rows[i].n > 0)
+            list.push(rows[i])
+    list.sort(function (a, b) { return b.n - a.n || b.t - a.t })
+    var out = []
+    for (var j = 0; j < list.length && j < EMOJI_TOP; ++j)
+        out.push(list[j].e)
+    return out
+}
+
+// The grid. recent empty: the seven groups, and starts[i] is group i.
+// Otherwise group 0 is the most used, and the seven follow. rows is how many
+// emoji fit down a column. Blank cells finish that column so the smileys
+// start at the top of the next one.
+function emojiPage(recent, rows) {
+    var all = [], starts = []
+    var has = recent && recent.length > 0
+    if (has) {
+        starts.push(0)
+        all = all.concat(recent)
+        var down = rows > 1 ? rows : 5
+        var extra = (down - (all.length % down)) % down
+        for (var p = 0; p < extra; ++p)
+            all.push("")
+    }
+    for (var c = 0; c < EMOJI.length; ++c) {
+        starts.push(all.length)
+        all = all.concat(EMOJI[c].list.split(" "))
+    }
+    return { all: all, starts: starts, recent: !!has }
+}
+
 // Emoji search. Every word of the query must start a word of the emoji's name or of
 // one of its keywords; name matches rank above keyword matches, and emoji keep their
 // page order otherwise. Returns up to max emoji. In another language both its words

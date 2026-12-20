@@ -16,6 +16,7 @@ Item {
     Loader { id: loader }
     Component.onCompleted: {
         D.clear()
+        D.clearEmoji()
         D.setMeta("forget", "")
         loader.source = "../plugin/theone.qml"
     }
@@ -1071,10 +1072,23 @@ Item {
             kb.flush(true)
             check("Settings gets the learned-word count", Number(st.learnedCount) === D.count() && D.count() > 2,
                   st.learnedCount + " " + D.count())
-            // Forget learned words (Settings counts "forget" up).
+            // Forget learned words (Settings counts "forget" up). Emoji counts are separate.
+            kb.noteEmoji("\ud83c\udf55")
+            kb.noteEmoji("\ud83c\udf55")
+            kb.noteEmoji("\ud83d\udc4d")
+            var emojiBefore = D.emojiRows().map(function (r) { return r.e + " " + r.n }).sort().join(",")
             st.forget = Number(st.forget) + 1
             check("Forget learned words empties the database", D.count() === 0 && Number(st.learnedCount) === 0,
                   D.count() + " " + st.learnedCount)
+            check("Forget leaves the emoji counts",
+                  D.emojiRows().map(function (r) { return r.e + " " + r.n }).sort().join(",") === emojiBefore
+                  && emojiBefore.indexOf("\ud83c\udf55 2") >= 0,
+                  emojiBefore)
+            kb.page = "emoji"
+            check("the emoji page opens on the ones used most",
+                  kb.recentEmoji[0] === "\ud83c\udf55" && kb.recentEmoji[1] === "\ud83d\udc4d" && kb.recentEmoji.length === 2,
+                  JSON.stringify(kb.recentEmoji))
+            kb.page = "letters"
             "sailm".split("").forEach(tapChar)
         },
         function () {

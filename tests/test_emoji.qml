@@ -1,4 +1,5 @@
-// Checks emoji search (Layouts.js searchEmoji, words from EmojiNames.js).
+// Checks emoji search (Layouts.js searchEmoji, words from EmojiNames.js)
+// and the most-used group (topEmoji, emojiPage).
 //   QT_QPA_PLATFORM=offscreen qmlscene test_emoji.qml
 import QtQuick 2.6
 import "../qml/org/theone/keyboard/Layouts.js" as L
@@ -45,6 +46,52 @@ Item {
         check("nothing for an empty search", L.searchEmoji("", 60).length === 0 && L.searchEmoji("   ", 60).length === 0, "")
         check("nothing for nonsense", L.searchEmoji("xqzzy", 60).length === 0, L.searchEmoji("xqzzy", 5))
         check("the result count is capped", L.searchEmoji("face", 10).length === 10, L.searchEmoji("face", 60).length)
+
+        var top = L.topEmoji([
+            { e: "😂", n: 2, t: 10 },
+            { e: "👍", n: 5, t: 1 },
+            { e: "🔥", n: 5, t: 8 },
+            { e: "🍕", n: 5, t: 4 },
+            { e: "💀", n: 0, t: 99 }
+        ])
+        check("most used: highest count, newest first when the counts match, unused dropped",
+              JSON.stringify(top) === JSON.stringify(["🔥", "🍕", "👍", "😂"]), JSON.stringify(top))
+        var many = []
+        for (var m = 0; m < 31; ++m)
+            many.push({ e: "e" + m, n: m + 1, t: m })
+        var capped = L.topEmoji(many)
+        check("most used stops at 30", capped.length === 30 && capped[0] === "e30" && capped.indexOf("e0") < 0,
+              capped.length + " " + capped[0])
+
+        var base = L.emojiList()
+        var plain = L.emojiPage([])
+        check("no emoji used yet: the seven groups, no most-used group",
+              !plain.recent && plain.starts.length === 7 && plain.all.length === base.all.length
+              && plain.all[0] === base.all[0], plain.starts.length + " " + plain.all.length)
+        var withRecent = L.emojiPage(["🔥", "🍕"], 5)
+        check("most used is group 0 and the smileys start on the next column",
+              withRecent.recent && withRecent.starts.length === 8 && withRecent.starts[0] === 0
+              && withRecent.starts[1] === 5 && withRecent.all[0] === "🔥" && withRecent.all[1] === "🍕"
+              && withRecent.all[2] === "" && withRecent.all[5] === base.all[0]
+              && withRecent.all.length === base.all.length + 5,
+              JSON.stringify(withRecent.starts) + " " + withRecent.all[5])
+        var compact = L.emojiPage(["🔥", "🍕"], 4)
+        check("compact: the rest of the column is blank before the smileys",
+              compact.starts[1] === 4 && compact.all[2] === "" && compact.all[3] === ""
+              && compact.all[4] === base.all[0],
+              compact.starts[1] + " " + compact.all[4])
+        var full = []
+        for (var n = 0; n < 30; ++n)
+            full.push("e" + n)
+        var normalFull = L.emojiPage(full, 5)
+        var compactFull = L.emojiPage(full, 4)
+        check("30 most-used already fill the normal columns",
+              normalFull.starts[1] === 30 && normalFull.all[30] === base.all[0],
+              normalFull.starts[1] + " " + normalFull.all[30])
+        check("30 most-used on compact get two blanks before the smileys",
+              compactFull.starts[1] === 32 && compactFull.all[30] === "" && compactFull.all[31] === ""
+              && compactFull.all[32] === base.all[0],
+              compactFull.starts[1] + " " + compactFull.all[32])
 
         t0 = Date.now()
         var qs = ["a", "he", "hea", "heart", "s", "sm", "smile", "c", "ca", "cat", "f", "fo", "food"]

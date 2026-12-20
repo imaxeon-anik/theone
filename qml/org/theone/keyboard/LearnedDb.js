@@ -8,6 +8,7 @@
 //   words: a word's count and its own spelling ("iPhone"), per language
 //   pairs: how often one word followed another
 //   meta:  "forget", the last Forget learned words request handled (Settings counts them up)
+//   emoji: how often an emoji was tapped, and when. Forget learned words leaves this.
 // Predict.js keeps the words in memory while typing; only what changed is written here.
 
 var db = null
@@ -22,6 +23,7 @@ function open() {
             tx.executeSql("CREATE TABLE IF NOT EXISTS words (lang TEXT, word TEXT, count INTEGER, spelling TEXT, PRIMARY KEY (lang, word))")
             tx.executeSql("CREATE TABLE IF NOT EXISTS pairs (lang TEXT, prev TEXT, next TEXT, count INTEGER, PRIMARY KEY (lang, prev, next))")
             tx.executeSql("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
+            tx.executeSql("CREATE TABLE IF NOT EXISTS emoji (emoji TEXT PRIMARY KEY, count INTEGER, used INTEGER)")
         })
     } catch (e) {
         // Typing still works, from memory; nothing is kept for the next start.
@@ -132,6 +134,7 @@ function count() {
     return n
 }
 
+// Forget learned words. Emoji counts stay.
 function clear() {
     if (!open())
         return
@@ -142,6 +145,53 @@ function clear() {
         })
     } catch (e) {
         console.warn("theOne: can't clear learned words: " + e)
+    }
+}
+
+// One row per emoji that has been tapped: { e, n, t } (count, last used, in ms).
+function emojiRows() {
+    var rows = []
+    if (!open())
+        return rows
+    try {
+        db.readTransaction(function (tx) {
+            var r = tx.executeSql("SELECT emoji, count, used FROM emoji")
+            for (var i = 0; i < r.rows.length; ++i) {
+                var row = r.rows.item(i)
+                rows.push({ e: row.emoji, n: Number(row.count), t: Number(row.used) })
+            }
+        })
+    } catch (e) {
+        console.warn("theOne: can't read emoji counts: " + e)
+    }
+    return rows
+}
+
+// A tap in the emoji grid or in search.
+function noteEmoji(e) {
+    if (!e || !open())
+        return
+    var now = Date.now()
+    try {
+        db.transaction(function (tx) {
+            tx.executeSql("INSERT OR REPLACE INTO emoji (emoji, count, used) VALUES (?, COALESCE((SELECT count FROM emoji WHERE emoji = ?), 0) + 1, ?)",
+                          [e, e, now])
+        })
+    } catch (err) {
+        console.warn("theOne: can't save an emoji count: " + err)
+    }
+}
+
+// Tests start from an empty table. Forget learned words does not call this.
+function clearEmoji() {
+    if (!open())
+        return
+    try {
+        db.transaction(function (tx) {
+            tx.executeSql("DELETE FROM emoji")
+        })
+    } catch (e) {
+        console.warn("theOne: can't clear emoji counts: " + e)
     }
 }
 
