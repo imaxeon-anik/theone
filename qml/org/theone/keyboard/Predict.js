@@ -503,15 +503,11 @@ function suggest(typed) {
     // An unfinished word ("hel") that leads to common words is not a typo.
     var leads = comp.length > 0 && corr.length > 0 && logFreq(comp[0]) - 1.0 > corr[0].score
 
-    if (!mixedCase && corr.length > 0 && !leads) {
-        var best = corr[0]
-        if (!known) {
-            res.auto = display(best.w, typed)
-        } else if (best.cost <= 1.1 && rank[best.w] !== undefined && rank[best.w] < 3000
-                   && rank[best.w] * 30 < rank[lw]) {
-            res.auto = display(best.w, typed)        // a rare spelling of a common word
-        }
-    }
+    // Only a word that is not in the list is changed. One that is ("mba", "btw") stays,
+    // and the common word is offered in the bar. A word typed in capitals ("MBA") stays too.
+    var caps = isAllCaps(typed)
+    if (!mixedCase && !caps && !known && corr.length > 0 && !leads)
+        res.auto = display(corr[0].w, typed)
     // "i" -> "I", "monday" -> "Monday": known words that only need a capital.
     if (res.auto === "" && known && !mixedCase) {
         var proper = display(lw, typed)

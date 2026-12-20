@@ -19,6 +19,7 @@ Item {
         ["hte", "the"], ["yuo", "you"], ["waht", "what"], ["jsut", "just"], ["Hrllo", "Hello"],
         ["monday", "Monday"], ["alot", "a lot"], ["didnt", "didn't"], ["youre", "you're"],
         ["the", ""], ["its", ""], ["were", ""], ["well", ""], ["hello", ""], ["ok", ""],
+        ["mba", ""], ["btw", ""], ["lol", ""], ["wifi", ""], ["MBA", ""], ["BRB", ""],
         ["cafe", ""], ["iPhone", ""], ["Paris", ""], ["shit", ""]
     ]
 
@@ -43,7 +44,9 @@ Item {
         console.log("suggest ms per word", per.toFixed(1))
         check("suggest is fast enough", per < 60, per)
 
-        var s = P.suggest("hel")
+        var s = P.suggest("mba")
+        check("mba stays and ma is offered", s.auto === "" && s.items.indexOf("ma") >= 0, JSON.stringify(s))
+        s = P.suggest("hel")
         check("unfinished word offers completions", s.auto === "" && s.items.indexOf("hello") >= 0, JSON.stringify(s))
         s = P.suggest("hell")
         check("completions for 'hell'", s.items.indexOf("hello") >= 0 && s.auto === "", JSON.stringify(s))

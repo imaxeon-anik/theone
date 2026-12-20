@@ -926,6 +926,36 @@ Item {
                   text() === "Don't ", JSON.stringify(text()))
             clearText()
         },
+        // A rare word in the list is left alone, with the common one offered in the bar
+        // (mba, btw). Nothing typed in capitals is autocorrected (OMG, BRB).
+        function () {
+            clearText()
+            "a".split("").forEach(tapChar)
+            tapType("space")
+            "mba".split("").forEach(tapChar)
+        },
+        function () {
+            check("a rare word offers the common one, not as the automatic pick (mba: ma)",
+                  kb.bar.some(function (b) { return b.text === "ma" && !b.auto }), JSON.stringify(kb.bar))
+            tapType("space")
+            "btw".split("").forEach(tapChar)
+            tapType("space")
+            check("a rare word in the list stays (mba, btw)", text() === "A mba btw ", JSON.stringify(text()))
+            clearText()
+            kb.shiftState = 2
+            "omg".split("").forEach(tapChar)
+            tapType("space")
+            "brb".split("").forEach(tapChar)
+            tapType("space")
+            kb.shiftState = 0
+            check("caps lock: an unknown word stays (OMG, BRB)", text() === "OMG BRB ", JSON.stringify(text()))
+            clearText()
+            "brb".split("").forEach(tapChar)
+            tapType("space")
+            check("lower case: an unknown word is still corrected (brb)", text() !== "brb " && text() !== "Brb ",
+                  JSON.stringify(text()))
+            clearText()
+        },
         // A word typed in capitals is not learned in capitals: "IS" must not turn "is" into "IS".
         function () {
             clearText()

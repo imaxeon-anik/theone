@@ -1,0 +1,28 @@
+# Misspellings counted as words in the English subtitles. One per line.
+# Removed from the word list so autocorrect can fix them. A spelling stays in
+# the list when it is a real word, or when the correction the keyboard would
+# pick is the wrong one ("wich" would become "with").
+#
+# Seeded from Wikipedia's "Lists of common misspellings/For machines"
+# (CC BY-SA 4.0), then checked against this keyboard's corrections.
+# "helo" and "wat" are subtitle typos that page does not list.
+adress
+appartment
+beggin
+begining
+belive
+carefull
+comming
+everthing
+goverment
+heared
+helo
+occured
+realy
+seperate
+strenght
+ther
+tommorow
+untill
+wat
+youself
