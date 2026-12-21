@@ -186,6 +186,8 @@ Rectangle {
     property alias holdMenuPanel: langMenu   // for the tests
     property alias slideMenuTimer: slideMenuTimer   // for the tests
     property alias clipMenuPanel: clipMenu          // for the tests
+    property alias keyPopupItem: keyPopup           // for the tests
+    property alias accentPopupItem: accentPopup     // for the tests
     signal contextWanted()          // asks the plugin to call syncContext() with fresh text
 
     // --- suggestions ----------------------------------------------------------------
@@ -249,9 +251,15 @@ Rectangle {
     readonly property string clipboardText: previewClipboard !== null ? String(previewClipboard)
                                           : clipboard.item ? clipboard.item.text : ""
     // What the chip pastes: the clipboard, or with Clipboard history on and the clipboard
-    // emptied (a password app clears it), the newest copy in the history.
-    readonly property string chipText: clipboardText !== "" || hiddenText || clipLimit < 2 || clipHistory.length === 0
-                                       ? clipboardText : String(clipHistory[0])
+    // empty, the newest copy in the history (not the one just cleared, see clipGone).
+    readonly property string chipText: {
+        if (clipboardText !== "" || hiddenText || clipLimit < 2)
+            return clipboardText
+        for (var i = 0; i < clipHistory.length; ++i)
+            if (clipHistory[i] !== clipGone)
+                return String(clipHistory[i])
+        return ""
+    }
     readonly property bool pasteChip: chipText !== "" && page !== "emoji" && !emojiSearch
                                       && (padPage || (word === "" && !brokenWord && !swiping)) && !hasSelection
     // Edit bar: while the app has text selected, the bar is Cut | Copy | Paste, as in iOS's
@@ -294,7 +302,42 @@ Rectangle {
     // copies shown there) one row, Delete latest copy.
     readonly property bool clipMenuFull: clipLimit > 1 && !hiddenText
     onClipLimitChanged: clipHistory = clipLimit > 1 ? clipHistory.slice(0, clipLimit) : []
-    onClipboardTextChanged: noteClip(clipboardText)
+    onClipboardTextChanged: {
+        if (clipboardText !== "") {
+            clipEmpty.stop()
+            clipSeen = clipboardText
+            clipGone = ""
+            selfClear = false
+            noteClip(clipboardText)
+        } else if (selfClear) {
+            selfClear = false          // theOne emptied it (Clear clipboard, Delete latest copy)
+            clipSeen = ""
+        } else if (clipSeen !== "") {
+            clipGone = clipSeen        // another app emptied it: wait to see that it stays empty
+            clipEmpty.restart()
+        }
+    }
+    // Another app emptying the clipboard (a password app clears it after a while): the copy
+    // that was on it leaves the history too, so theOne keeps nothing the system let go of.
+    // It counts once the clipboard has stayed empty for a second; opening the keyboard
+    // empties it only for a moment.
+    property string clipSeen: ""          // the last text seen on the clipboard
+    property string clipGone: ""          // emptied by another app, about to leave the history
+    property bool selfClear: false        // theOne is emptying the clipboard itself
+    function clipEmptied() {
+        if (clipboardText !== "")
+            return                     // filled again: it was only for a moment
+        if (clipGone !== "") {
+            var i = clipHistory.indexOf(clipGone)
+            if (i >= 0) {
+                var h = clipHistory.slice()
+                h.splice(i, 1)
+                clipHistory = h
+            }
+        }
+        clipGone = ""
+        clipSeen = ""
+    }
     // Selecting in Sailfish copies as the selection grows ("hello", then "hello there"), and
     // the clipboard empties for a moment in between: keep only what the selection ended as.
     function noteClip(text) {
@@ -342,7 +385,8 @@ Rectangle {
         pasteText(chipText)
         deleteLatest()
     }
-    // The latest copy (what the chip pastes), out of the clipboard and the history.
+    // The latest copy (what the chip pastes), out of the clipboard and the history. The next
+    // copy in the history goes back on the clipboard, so it is the latest one now.
     function deleteLatest() {
         var text = chipText
         if (text === "")
@@ -353,21 +397,24 @@ Rectangle {
             h.splice(i, 1)
             clipHistory = h
         }
-        if (clipboardText === text)
-            clearClipboard()
+        if (clipboardText === text) {
+            if (clipHistory.length > 0 && clipLimit > 1)
+                setClipboard(String(clipHistory[0]))
+            else
+                clearClipboard()
+        }
     }
     readonly property real chipSwipe: 40   // reference units sideways for a swipe, not a tap
     function clipPreviewOf(text) {
         return text.slice(0, 200).replace(/\s+/g, " ").trim()
     }
-    // The chip's one-line preview. None in password fields: a copied password would show.
-    // None for a copy from the history (the clipboard was emptied, a password app does that):
-    // only what is on the clipboard now is shown. Only the start is cleaned up, so a huge
-    // clipboard costs nothing.
+    // The chip's one-line preview. None in password fields (a copied password would show):
+    // there, a hint for the swipe. Only the start is cleaned up, so a huge clipboard costs
+    // nothing.
     property bool hiddenText: false
     // An address or search field (the browser's): no suggestions, but swipe typing works.
     property bool urlField: false
-    readonly property string clipPreview: hiddenText || clipboardText === "" ? ""
+    readonly property string clipPreview: hiddenText ? "Swipe: paste & delete"
                                         : chipText.slice(0, 200).replace(/\s+/g, " ").trim()
     readonly property color clearColor: silica ? ambienceColor : "#ff9f0a"
     // Swiping needs the word list, so not in password, URL, e-mail or number fields.
@@ -551,6 +598,8 @@ Rectangle {
     }
 
     function clearClipboard() {
+        if (clipboardText !== "")
+            selfClear = true
         if (previewClipboard !== null)
             previewClipboard = ""
         else if (clipboard.item)
@@ -1167,7 +1216,7 @@ Rectangle {
             return
         if (clipMenuOpen && (t.custom !== undefined || t.bar !== undefined)) {
             // The chip's list: the row under the finger, none off the list.
-            var r = Math.floor((py - clipMenu.y - clipMenu.pad) / clipMenu.rowH)
+            var r = Math.floor((py - clipMenu.y - clipMenu.rowsTop) / clipMenu.rowH)
             clipMenuIndex = px >= clipMenu.x && px < clipMenu.x + clipMenu.width && r >= 0 && r < clipMenu.rows ? r : -1
             return
         }
@@ -1199,13 +1248,13 @@ Rectangle {
             return
         }
         if (t.mode === "langmenu") {
-            // Slide up the list; above or below it the highlight stays where it is, so
-            // overshooting the top does not land on Keyboard Settings….
-            // On the emoji / 123 menu, off the menu means nothing: letting go does the key's own action.
-            if (py >= langMenu.y && py < langMenu.y + langMenu.height)
+            // The row under the finger; off the menu (any side), none: letting go then picks
+            // nothing (on the emoji / 123 menu, the key's own action).
+            if (px >= langMenu.x && px < langMenu.x + langMenu.width
+                    && py >= langMenu.y && py < langMenu.y + langMenu.height)
                 langMenuIndex = Math.max(0, Math.min(menuItems.length - 1,
                                                      Math.floor((py - langMenu.y - langMenu.pad) / langMenu.rowH)))
-            else if (langMenuKey.type !== "globe")
+            else
                 langMenuIndex = -1
             return
         }
@@ -1468,8 +1517,9 @@ Rectangle {
         } else if (opensMenu(t.key)) {
             t.mode = "langmenu"
             langMenuKey = t.key
-            // The globe starts on the language in use; emoji and 123 on nothing.
-            langMenuIndex = t.key.type === "globe" ? Math.max(0, menuItems.indexOf(language)) : -1
+            // Nothing picked: the finger is still on the key, outside the menu. The language in
+            // use is shown in the ambience colour (Classic: blue).
+            langMenuIndex = -1
             refreshPressed()
         }
     }
@@ -1529,6 +1579,12 @@ Rectangle {
         id: copiedTimer
         interval: 1200
         onTriggered: kb.copiedFlash = false
+    }
+
+    Timer {
+        id: clipEmpty
+        interval: 1000
+        onTriggered: kb.clipEmptied()
     }
 
     Timer {
@@ -1740,12 +1796,14 @@ Rectangle {
                 Text {
                     width: parent.width
                     elide: Text.ElideRight
-                    text: kb.chipSwiped ? "Paste and delete" : "Paste"
+                    objectName: "customChipTitle"
+                    text: kb.chipSwiped ? "Paste & delete" : "Paste"
                     color: customChip.ink
                     font.family: kb.fontFamily
                     font.pixelSize: 19 * kb.unit
                 }
                 Text {
+                    objectName: "customChipPreview"
                     width: parent.width
                     elide: Text.ElideRight
                     maximumLineCount: 1
@@ -1803,7 +1861,7 @@ Rectangle {
                     font.pixelSize: 24 * kb.unit
                 }
 
-                // Paste chip: "Paste" over a one-line preview; swiped, "Paste and delete" in orange.
+                // Paste chip: "Paste" over a one-line preview; swiped, "Paste & delete" in orange.
                 Rectangle {
                     id: chipBox
                     readonly property bool armed: kb.chipSwiped && kb.barPressed === index
@@ -1834,12 +1892,14 @@ Rectangle {
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: kb.chipSwiped ? "Paste and delete" : "Paste"
+                            objectName: "chipTitle"
+                            text: kb.chipSwiped ? "Paste & delete" : "Paste"
                             color: chipBox.ink
                             font.family: kb.fontFamily
                             font.pixelSize: 19 * kb.unit
                         }
                         Text {
+                            objectName: "chipPreview"
                             width: parent.width
                             elide: Text.ElideRight
                             maximumLineCount: 1
@@ -2034,6 +2094,7 @@ Rectangle {
 
     // --- popups ---------------------------------------------------------------------
     KeyPopup {
+        id: keyPopup
         anchors.fill: parent
         visible: kb.popupKey !== null
         kx: kb.popupKey ? (kb.popupKey.x - kb.grow) * kb.sx : 0
@@ -2061,7 +2122,8 @@ Rectangle {
         border.width: kb.silica ? kb.edgeWidth : 1
         x: kb.accentKey ? Math.max(4 * kb.unit, Math.min(kb.width - width - 4 * kb.unit,
                                                          kb.accentKey.x * kb.sx - 6 * kb.unit)) : 0
-        y: kb.accentKey ? kb.accentKey.y * kb.sy - height - 8 * kb.sy : 0
+        // Not above the keyboard's top edge, where it would be cut off (the top row).
+        y: kb.accentKey ? Math.max(2 * kb.unit, kb.accentKey.y * kb.sy - height - 8 * kb.sy) : 0
 
         Row {
             x: 6 * kb.unit
@@ -2100,7 +2162,7 @@ Rectangle {
         height: kb.menuItems.length * rowH + 2 * pad
         y: keyTop * kb.sy - height
         radius: kb.silica ? 0 : 10 * kb.unit
-        color: kb.silica ? kb.alpha(kb.themeDimmer, 0.97) : kb.popupColor
+        color: kb.silica ? kb.alpha(kb.themeDimmer, 1) : kb.popupColor
         border.color: kb.popupBorderColor
         border.width: kb.silica ? 0 : 1
 
@@ -2118,7 +2180,8 @@ Rectangle {
                     x: kb.silica ? (parent.width - width) / 2 : 14 * kb.unit
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData === "settings" ? "Keyboard Settings…" : G.get(modelData).name
-                    color: picked ? kb.menuPickTextColor : kb.textColor
+                    color: picked ? kb.menuPickTextColor
+                         : modelData === kb.language ? (kb.silica ? kb.ambienceColor : kb.menuPickColor) : kb.textColor
                     font.family: kb.fontFamily
                     font.weight: !kb.silica ? Font.Normal : picked ? Font.DemiBold : Font.Light
                     font.pixelSize: 24 * kb.unit
@@ -2142,49 +2205,119 @@ Rectangle {
         }
     }
 
-    // The Paste chip's hold menu (Clipboard history on): earlier copies, newest first, then
-    // Clear clipboard (the history and the clipboard). It hangs below the bar, under the
-    // chip: slide down to a row and let go.
+    // The Paste chip's hold menu: the recent copies (newest first) and Clear clipboard, or
+    // one row, Delete latest copy. It hangs below the bar: slide down to a row and let go.
+    // Classic: the iOS box, as the language menu. Sailfish style: like Silica's menus, a solid
+    // full-width panel with a small "Clipboard" header, centred rows fading out when too
+    // long, faint separators, and a soft glow across the row under the finger.
     Rectangle {
         id: clipMenu
         readonly property int rows: kb.clipMenuFull ? kb.clipHistory.length + 1 : 1
         readonly property real pad: kb.silica ? 0 : 6 * kb.unit
+        readonly property real head: kb.silica ? 26 * kb.sy : 0
+        readonly property real rowsTop: pad + head  // where the first row starts
         readonly property real rowH: Math.min(kb.silica ? 56 : 50,
-                                              (kb.height / kb.sy - L.BAND[0][0] - 16) / Math.max(1, rows)) * kb.sy
+                                              (kb.height / kb.sy - L.BAND[0][0] - 16 - head / kb.sy) / Math.max(1, rows)) * kb.sy
         visible: kb.clipMenuOpen
         x: kb.silica ? 0 : kb.customRow ? kb.width - width - 9 * kb.sx : 9 * kb.sx
         y: kb.barHeight
         z: 20
         width: kb.silica ? kb.width : 340 * kb.sx
-        height: rows * rowH + 2 * pad
+        height: head + rows * rowH + 2 * pad
         radius: kb.silica ? 0 : 10 * kb.unit
-        color: kb.silica ? kb.alpha(kb.themeDimmer, 0.97) : kb.popupColor
+        color: kb.silica ? kb.alpha(kb.themeDimmer, 1) : kb.popupColor
         border.color: kb.popupBorderColor
         border.width: kb.silica ? 0 : 1
 
+        Text {
+            visible: kb.silica
+            anchors.right: parent.right
+            anchors.rightMargin: 16 * kb.unit
+            y: (clipMenu.head - height) / 2 + 2 * kb.sy
+            text: "Clipboard"
+            color: kb.ambienceColor
+            font.family: kb.fontFamily
+            font.pixelSize: 15 * kb.unit
+        }
+
         Repeater {
             model: clipMenu.rows
-            delegate: Rectangle {
+            delegate: Item {
+                id: clipRow
                 readonly property bool picked: index === kb.clipMenuIndex
                 readonly property bool clear: index === clipMenu.rows - 1
                 x: clipMenu.pad
-                y: clipMenu.pad + index * clipMenu.rowH
+                y: clipMenu.rowsTop + index * clipMenu.rowH
                 width: clipMenu.width - 2 * clipMenu.pad
                 height: clipMenu.rowH
-                radius: kb.silica ? 0 : 8 * kb.unit
-                color: !picked ? "transparent" : kb.silica ? kb.alpha(kb.ambienceColor, 0.28) : kb.menuPickColor
+
+                // Classic: the picked row's box.
+                Rectangle {
+                    visible: !kb.silica && clipRow.picked
+                    anchors.fill: parent
+                    radius: 8 * kb.unit
+                    color: kb.menuPickColor
+                }
+                // Sailfish style: a glow across the picked row, fading at both ends.
+                // (Qt 5.6 has no horizontal gradients: a vertical one, turned on its side.)
+                Rectangle {
+                    visible: kb.silica && clipRow.picked
+                    width: parent.height
+                    height: parent.width
+                    x: (parent.width - width) / 2
+                    y: (parent.height - height) / 2
+                    rotation: 90
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 0.3; color: kb.alpha(kb.ambienceColor, 0.3) }
+                        GradientStop { position: 0.7; color: kb.alpha(kb.ambienceColor, 0.3) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
                 Text {
+                    id: clipLabel
+                    readonly property bool tooLong: implicitWidth > width
                     x: 14 * kb.unit
                     width: parent.width - 28 * kb.unit
                     anchors.verticalCenter: parent.verticalCenter
-                    horizontalAlignment: kb.silica && clear ? Text.AlignHCenter : Text.AlignLeft
-                    elide: Text.ElideRight
-                    text: !kb.clipMenuFull ? "Delete latest copy" : clear ? "Clear clipboard"
-                                                                         : kb.clipPreviewOf(String(kb.clipHistory[index]))
-                    color: clear ? kb.clearColor : picked ? kb.menuPickTextColor : kb.textColor
+                    horizontalAlignment: kb.silica && !tooLong ? Text.AlignHCenter : Text.AlignLeft
+                    elide: kb.silica ? Text.ElideNone : Text.ElideRight
+                    clip: kb.silica
+                    text: !kb.clipMenuFull ? "Delete latest copy" : clipRow.clear ? "Clear clipboard"
+                                                                             : kb.clipPreviewOf(String(kb.clipHistory[index]))
+                    color: clipRow.clear || (kb.silica && clipRow.picked) ? kb.clearColor
+                         : clipRow.picked ? kb.menuPickTextColor : kb.textColor
                     font.family: kb.fontFamily
-                    font.weight: !kb.silica ? Font.Normal : picked ? Font.DemiBold : Font.Light
+                    font.weight: !kb.silica ? Font.Normal : clipRow.picked ? Font.Normal : Font.Light
                     font.pixelSize: 22 * kb.unit
+                }
+                // Sailfish style: a line too long fades out, as Silica's labels do.
+                Rectangle {
+                    visible: kb.silica && clipLabel.tooLong
+                    readonly property real len: 40 * kb.unit
+                    width: clipLabel.height
+                    height: len
+                    x: clipLabel.x + clipLabel.width - len / 2 - width / 2
+                    y: clipLabel.y + (clipLabel.height - len) / 2
+                    rotation: -90
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: kb.alpha(kb.themeDimmer, 1) }
+                        GradientStop { position: 1; color: kb.alpha(kb.themeDimmer, 0) }
+                    }
+                }
+                // Sailfish style: a faint separator under each row but the last.
+                Rectangle {
+                    visible: kb.silica && index < clipMenu.rows - 1
+                    width: Math.max(1, Math.round(kb.unit))
+                    height: parent.width - 60 * kb.sx
+                    x: (parent.width - width) / 2
+                    y: parent.height - height / 2 - width / 2
+                    rotation: 90
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 0.5; color: kb.alpha(kb.ambienceColor, 0.35) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
                 }
             }
         }

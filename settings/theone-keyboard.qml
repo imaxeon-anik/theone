@@ -380,7 +380,7 @@ Page {
                 color: Theme.secondaryHighlightColor
                 font.pixelSize: Theme.fontSizeExtraSmall
                 text: "Hold the Paste chip for earlier copies. Swipe it to paste and delete a copy (passwords). "
-                      + "Kept in memory only, never shown in password fields. "
+                      + "Kept in memory only, never shown in password fields. A copy another app clears leaves it too. "
                       + "Of copies made while the keyboard is closed, only the latest is kept."
             }
 

@@ -20,7 +20,10 @@ Item {
     readonly property real extL: Math.max(0, Math.min(ext, kx - 2 * unit))
     readonly property real extR: Math.max(0, Math.min(ext, width - (kx + kw) - 2 * unit))
     readonly property real headH: kh * 1.2
-    readonly property real headTop: ky - headH - kh * 0.02
+    // The keyboard can only draw inside its own area: on the top row the head would start
+    // just above it and lose its top edge, so it starts 2 units inside and is a little shorter.
+    readonly property real headBottom: ky - kh * 0.02
+    readonly property real headTop: Math.max(2 * unit, headBottom - headH)
     readonly property real neckTop: ky + kh * 0.06              // where the head starts narrowing
     readonly property real neckBottom: ky + kh * 0.34           // where it reaches key width
 
@@ -72,7 +75,7 @@ Item {
         x: popup.kx - popup.extL
         width: popup.kw + popup.extL + popup.extR
         y: popup.headTop
-        height: popup.headH
+        height: popup.headBottom - popup.headTop
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         text: popup.text

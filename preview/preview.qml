@@ -51,7 +51,7 @@ Item {
           amb: { mode: "silica", light: true, highlight: "#1f6fd6", dimmer: "#e6eefa", primary: "#000000" } },
         // Paste chip: the clipboard in the bar's left slot; held, it clears the clipboard.
         { name: "paste-chip", page: "letters", shift: 1, popup: -1, accent: -1, word: "", clip: "https://duckduckgo.com/?q=sailfish" },
-        { name: "paste-clear", page: "letters", shift: 1, popup: -1, accent: -1, word: "", clip: "https://duckduckgo.com/?q=sailfish", armed: true },
+        { name: "paste-swipe", page: "letters", shift: 1, popup: -1, accent: -1, word: "", clip: "https://duckduckgo.com/?q=sailfish", swiped: true },
         { name: "paste-numbers", page: "numbers", shift: 0, popup: -1, accent: -1, word: "", clip: "0412 345 678" },
         { name: "edit-bar", page: "letters", shift: 0, popup: -1, accent: -1, word: "", sel: "world", clip: "https://duckduckgo.com/?q=sailfish" },
         { name: "edit-bar-copied", page: "letters", shift: 0, popup: -1, accent: -1, word: "", sel: "world", copied: true },
@@ -103,10 +103,10 @@ Item {
         kb.actionHighlighted = !!s.go
         kb.word = s.word || ""
         kb.previewClipboard = s.clip !== undefined ? s.clip : null
-        kb.clearArmed = !!s.armed
         kb.selectedText = s.sel || ""
         kb.copiedFlash = !!s.copied
-        kb.barPressed = s.armed ? 0 : -1
+        kb.chipSwiped = !!s.swiped
+        kb.barPressed = s.swiped ? 0 : -1
         kb.updateBar()
         kb.langMenuIndex = s.menu || 0
         kb.langMenuKey = s.menu !== undefined ? kb.keys.filter(function (k) { return k.type === "globe" })[0] : null
