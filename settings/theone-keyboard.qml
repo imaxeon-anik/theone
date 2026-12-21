@@ -144,6 +144,12 @@ Page {
     }
 
     ConfigurationValue {
+        id: clipHistory
+        key: "/apps/theone-keyboard/clipboard-history"
+        defaultValue: 1
+    }
+
+    ConfigurationValue {
         id: background
         key: "/apps/theone-keyboard/background"
         defaultValue: -1
@@ -293,33 +299,6 @@ Page {
                 onClicked: emojiKey.value = !checked
             }
 
-            SectionHeader { text: "Languages" }
-
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: Theme.highlightColor
-                font.pixelSize: Theme.fontSizeSmall
-                text: page.enabledLanguages.length > 1 && compact.value === true
-                      ? "Swipe on the space bar to switch language."
-                      : page.enabledLanguages.length > 1
-                      ? "Tap the globe to switch language, or hold it to pick one."
-                      : "Turn on more than one to switch between them."
-            }
-
-            Repeater {
-                model: page.languageCodes
-                delegate: TextSwitch {
-                    text: page.languageNames[modelData]
-                    automaticCheck: false
-                    checked: page.enabledLanguages.indexOf(modelData) >= 0
-                    // The last language that is on can't be turned off.
-                    enabled: !checked || page.enabledLanguages.length > 1
-                    onClicked: page.toggleLanguage(modelData)
-                }
-            }
-
             SectionHeader { text: "Typing" }
 
             TextSwitch {
@@ -383,6 +362,55 @@ Page {
                 text: "Up to 6 single characters, like , . ? !. Empty uses the default keys. Special keys (Tab, arrows) are not supported yet."
             }
 
+            Slider {
+                width: parent.width
+                label: "Clipboard history"
+                minimumValue: 1
+                maximumValue: 5
+                stepSize: 1
+                value: Math.max(1, Math.min(5, Number(clipHistory.value) || 1))
+                valueText: value <= 1 ? "Off" : Math.round(value) + " items"
+                onDownChanged: if (!down) clipHistory.value = Math.round(value)
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryHighlightColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                text: "Hold the Paste chip for earlier copies. Swipe it to paste and delete a copy (passwords). "
+                      + "Kept in memory only, never shown in password fields. "
+                      + "Of copies made while the keyboard is closed, only the latest is kept."
+            }
+
+            SectionHeader { text: "Languages" }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.highlightColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: page.enabledLanguages.length > 1 && compact.value === true
+                      ? "Swipe on the space bar to switch language."
+                      : page.enabledLanguages.length > 1
+                      ? "Tap the globe to switch language, or hold it to pick one."
+                      : "Turn on more than one to switch between them."
+            }
+
+            Repeater {
+                model: page.languageCodes
+                delegate: TextSwitch {
+                    text: page.languageNames[modelData]
+                    automaticCheck: false
+                    checked: page.enabledLanguages.indexOf(modelData) >= 0
+                    // The last language that is on can't be turned off.
+                    enabled: !checked || page.enabledLanguages.length > 1
+                    onClicked: page.toggleLanguage(modelData)
+                }
+            }
+
             SectionHeader { text: "Suggestions" }
 
             Label {
@@ -392,18 +420,17 @@ Page {
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeSmall
                 text: page.learnedCount === 0
-                      ? "No learned words yet. theOne learns what you type, to suggest it and not correct it."
-                      : (page.learnedCount === 1 ? "1 learned word." : page.learnedCount + " learned words.")
-                        + " Suggested, never corrected."
+                      ? "No words remembered yet."
+                      : (page.learnedCount === 1 ? "1 word" : page.learnedCount + " words") + " remembered for suggestions."
             }
 
             Item { width: 1; height: Theme.paddingLarge }
 
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Forget learned words"
+                text: "Forget remembered words"
                 enabled: page.learnedCount > 0
-                onClicked: remorse.execute("Forgetting learned words", function() { page.forgetLearned() })
+                onClicked: remorse.execute("Forgetting remembered words", function() { page.forgetLearned() })
             }
         }
 

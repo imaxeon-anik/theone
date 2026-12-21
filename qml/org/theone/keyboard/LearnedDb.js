@@ -7,8 +7,8 @@
 // of them.
 //   words: a word's count and its own spelling ("iPhone"), per language
 //   pairs: how often one word followed another
-//   meta:  "forget", the last Forget learned words request handled (Settings counts them up)
-//   emoji: how often an emoji was tapped, and when. Forget learned words leaves this.
+//   meta:  "forget", the last Forget remembered words request handled (Settings counts them up)
+//   emoji: how often an emoji was tapped, and when. Forget remembered words leaves this.
 // Predict.js keeps the words in memory while typing; only what changed is written here.
 
 var db = null
@@ -134,7 +134,7 @@ function count() {
     return n
 }
 
-// Forget learned words. Emoji counts stay.
+// Forget remembered words. Emoji counts stay.
 function clear() {
     if (!open())
         return
@@ -182,7 +182,7 @@ function noteEmoji(e) {
     }
 }
 
-// Tests start from an empty table. Forget learned words does not call this.
+// Tests start from an empty table. Forget remembered words does not call this.
 function clearEmoji() {
     if (!open())
         return

@@ -57,6 +57,12 @@ Item {
         key: "/apps/theone-keyboard/background"
         defaultValue: -1
     }
+    property alias clipHistory: chv.value   // clipboard history: 1 off, or 2-5 copies
+    ConfigurationValue {
+        id: chv
+        key: "/apps/theone-keyboard/clipboard-history"
+        defaultValue: 1
+    }
     property alias compact: cmp.value    // compact layout: no strip below the keys
     ConfigurationValue {
         id: cmp
@@ -105,7 +111,7 @@ Item {
         key: "/apps/theone-keyboard/learned-count"
         defaultValue: 0
     }
-    property alias forget: fg.value        // Settings counts it up for Forget learned words
+    property alias forget: fg.value        // Settings counts it up for Forget remembered words
     ConfigurationValue {
         id: fg
         key: "/apps/theone-keyboard/forget"

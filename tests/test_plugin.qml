@@ -467,6 +467,10 @@ Item {
         },
         // Paste chip: the clipboard in the bar's left slot while no word is typed.
         function () {
+            check("Clipboard history is off by default", kb.clipLimit === 1, kb.clipLimit)
+            // These checks are of the chip itself: the history off, and nothing in it yet.
+            kb.storeLoader.item.clipHistory = 1
+            Clipboard.text = ""
             clearText()
             check("no paste chip with an empty clipboard", !kb.pasteChip && kb.slotItem(0) === (kb.bar[0] || null), "")
             Clipboard.text = "https://example.com/a b"
@@ -483,7 +487,7 @@ Item {
             tapType("space")
             check("the chip comes back after a space", kb.pasteChip, kb.pasteChip)
             kb.startTouch(7, kb.width / 6, 30 * kb.sy)
-            check("tapping not held yet: not armed", !kb.clearArmed, kb.clearArmed)
+            check("tapping not held yet: no menu", !kb.clipMenuOpen, kb.clipMenuOpen)
         },
         // Nothing: the steps are 600 ms apart, but the time a step itself takes counts against
         // the 500 ms hold, so give the hold a whole extra step.
@@ -491,18 +495,27 @@ Item {
         function () {
             // The test drives the hold itself rather than waiting for the 0.5 s timer: on a busy
             // build machine a timer can still be pending when a later step checks it.
-            kb.armClear()        // what the hold timer does
-            check("holding the chip arms clearing", kb.clearArmed, kb.clearArmed)
+            kb.chipHeld()        // what the hold timer does
+            var m = kb.clipMenuPanel
+            check("holding the chip (history off): a menu, Delete latest copy", kb.clipMenuOpen && m.visible && m.rows === 1,
+                  kb.clipMenuOpen + " " + m.rows)
             var before = text()
-            kb.endTouch(7, kb.width / 6, 30 * kb.sy, false)
-            check("letting go clears the clipboard and types nothing", Clipboard.text === "" && text() === before,
+            kb.moveTouch(7, m.x + m.width / 2, m.y + m.pad + m.rowH / 2)
+            kb.endTouch(7, m.x + m.width / 2, m.y + m.pad + m.rowH / 2, false)
+            check("Delete latest copy clears the clipboard and types nothing", Clipboard.text === "" && text() === before,
                   JSON.stringify(Clipboard.text) + " " + JSON.stringify(text()))
             check("no chip once the clipboard is empty", !kb.pasteChip, kb.pasteChip)
             Clipboard.text = "secret"
             kb.startTouch(7, kb.width / 6, 30 * kb.sy)
+            kb.moveTouch(7, kb.width / 6, kb.barHeight + 60 * kb.sy)
+            kb.endTouch(7, kb.width / 6, kb.barHeight + 60 * kb.sy, false)
+            check("sliding down off the chip does nothing", text() === before && Clipboard.text === "secret",
+                  JSON.stringify(text()))
+            kb.startTouch(7, kb.width / 6, 30 * kb.sy)
             kb.moveTouch(7, kb.width / 2, 30 * kb.sy)
-            kb.endTouch(7, kb.width / 2, 30 * kb.sy, false)
-            check("sliding off the chip does nothing", text() === before && Clipboard.text === "secret",
+            kb.moveTouch(7, kb.width / 2, kb.barHeight + 60 * kb.sy)
+            kb.endTouch(7, kb.width / 2, kb.barHeight + 60 * kb.sy, false)
+            check("a swipe let go below the bar does nothing either", text() === before && Clipboard.text === "secret",
                   JSON.stringify(text()))
             clearText()
             MInputMethodQuick.hiddenText = true
@@ -957,6 +970,201 @@ Item {
                   JSON.stringify(text()))
             clearText()
         },
+        // Clipboard history (Settings: 1 off, 2-5 copies), in memory only.
+        function () {
+            var st = kb.storeLoader.item
+            clearText()
+            Clipboard.text = ""
+            st.clipHistory = 3
+            kb.clipHistory = []
+            Clipboard.text = "alpha"
+            Clipboard.text = ""
+            Clipboard.text = "beta"
+            check("clipboard history: copies kept newest first, empty clipboards skipped",
+                  JSON.stringify(kb.clipHistory) === JSON.stringify(["beta", "alpha"]), JSON.stringify(kb.clipHistory))
+            Clipboard.text = "beta gamma"
+            check("a growing selection is one copy (beta -> beta gamma)",
+                  JSON.stringify(kb.clipHistory) === JSON.stringify(["beta gamma", "alpha"]), JSON.stringify(kb.clipHistory))
+            kb.clipTime = 0
+            Clipboard.text = "alpha"
+            check("a repeat moves to the top", JSON.stringify(kb.clipHistory) === JSON.stringify(["alpha", "beta gamma"]),
+                  JSON.stringify(kb.clipHistory))
+            kb.clipTime = 0
+            Clipboard.text = "delta"
+            kb.clipTime = 0
+            Clipboard.text = "epsilon"
+            check("at most as many as the setting", JSON.stringify(kb.clipHistory) === JSON.stringify(["epsilon", "delta", "alpha"]),
+                  JSON.stringify(kb.clipHistory))
+            st.clipHistory = 2
+            check("lowering the setting drops the oldest", JSON.stringify(kb.clipHistory) === JSON.stringify(["epsilon", "delta"]),
+                  JSON.stringify(kb.clipHistory))
+            // Hold the chip: the list; let go on a row to paste that copy.
+            var x = kb.width / 6, y = 30 * kb.sy
+            kb.startTouch(7, x, y)
+            kb.chipHeld()            // what the hold timer does
+            var m = kb.clipMenuPanel
+            check("holding the chip opens the list: the copies, then Clear", kb.clipMenuOpen && m.visible && m.rows === 3,
+                  kb.clipMenuOpen + " " + m.rows)
+            var rowY = function (i) { return m.y + m.pad + (i + 0.5) * m.rowH }
+            kb.moveTouch(7, m.x + m.width / 2, rowY(1))
+            check("sliding down picks a row", kb.clipMenuIndex === 1, kb.clipMenuIndex)
+            kb.endTouch(7, m.x + m.width / 2, rowY(1), false)
+            check("letting go pastes that copy", text() === "delta" && !kb.clipMenuOpen, JSON.stringify(text()))
+            clearText()
+            kb.startTouch(7, x, y)
+            kb.chipHeld()
+            kb.moveTouch(7, m.x + m.width / 2, m.y + m.height + 40 * kb.sy)
+            kb.endTouch(7, m.x + m.width / 2, m.y + m.height + 40 * kb.sy, false)
+            check("letting go off the list does nothing", text() === "" && kb.clipHistory.length === 2 && Clipboard.text === "epsilon",
+                  JSON.stringify(text()) + " " + kb.clipHistory.length)
+            kb.startTouch(7, x, y)
+            kb.chipHeld()
+            kb.moveTouch(7, m.x + m.width / 2, rowY(2))
+            kb.endTouch(7, m.x + m.width / 2, rowY(2), false)
+            check("Clear clipboard empties the history and the clipboard", kb.clipHistory.length === 0 && Clipboard.text === "",
+                  JSON.stringify(kb.clipHistory) + " " + JSON.stringify(Clipboard.text))
+            // Opening the keyboard: on the phone the clipboard reads empty, then the same again.
+            // That is one copy, not two.
+            Clipboard.text = "eta"
+            kb.clipTime = 0
+            Clipboard.text = "theta"
+            Clipboard.text = ""
+            Clipboard.text = "theta"
+            check("the keyboard opening (empty, then the same text) adds nothing",
+                  JSON.stringify(kb.clipHistory) === JSON.stringify(["theta", "eta"]), JSON.stringify(kb.clipHistory))
+            // The Paste chip on the Custom keys row (on the right): the same list, under it.
+            st.customKeys = true
+        },
+        function () {
+            var m = kb.clipMenuPanel
+            var cx = (6 + 2) * kb.width / 10, cy = kb.barHeight / 2
+            clearText()
+            kb.startTouch(12, cx, cy)
+            kb.chipHeld()
+            check("custom keys: holding the Paste chip opens the list on the right",
+                  kb.customRow && kb.clipMenuOpen && m.x + m.width > kb.width * 0.9 && m.rows === 3,
+                  kb.customRow + " " + kb.clipMenuOpen + " " + m.x + " " + m.rows)
+            var ry = m.y + m.pad + 1.5 * m.rowH
+            kb.moveTouch(12, m.x + m.width / 2, ry)
+            kb.endTouch(12, m.x + m.width / 2, ry, false)
+            check("custom keys: letting go on a copy pastes it", text() === "eta", JSON.stringify(text()))
+            clearText()
+            var st = kb.storeLoader.item, x = kb.width / 6, y = 30 * kb.sy
+            st.customKeys = false
+            Clipboard.text = ""
+            // Off (1): nothing is kept; holding the chip opens the menu with Delete latest copy.
+            var rowY = function (i) { return m.y + m.pad + (i + 0.5) * m.rowH }
+            st.clipHistory = 1
+            Clipboard.text = "zeta"
+            check("off: nothing is kept", kb.clipHistory.length === 0, JSON.stringify(kb.clipHistory))
+            kb.startTouch(7, x, y)
+            kb.chipHeld()
+            check("off: holding opens the menu with one row", kb.clipMenuOpen && m.rows === 1, kb.clipMenuOpen + " " + m.rows)
+            kb.endTouch(7, x, y, false)
+            check("off: letting go off the menu does nothing", Clipboard.text === "zeta", JSON.stringify(Clipboard.text))
+            kb.startTouch(7, x, y)
+            kb.chipHeld()
+            kb.moveTouch(7, m.x + m.width / 2, rowY(0))
+            kb.endTouch(7, m.x + m.width / 2, rowY(0), false)
+            check("off: Delete latest copy clears the clipboard", Clipboard.text === "", JSON.stringify(Clipboard.text))
+            st.clipHistory = 5
+            MInputMethodQuick.hiddenText = true
+        },
+        function () {
+            Clipboard.text = "pw-123"
+            check("password field: a copy is not kept", kb.clipHistory.indexOf("pw-123") < 0, JSON.stringify(kb.clipHistory))
+            MInputMethodQuick.hiddenText = false
+            kb.storeLoader.item.clipHistory = 1
+            Clipboard.text = ""
+            clearText()
+        },
+        // Swipe the Paste chip: paste once (the copy is pasted, then deleted from the clipboard
+        // and the history). Works in every field; in password fields there is no list.
+        function () {
+            var st = kb.storeLoader.item
+            st.clipHistory = 3
+            clearText()
+            Clipboard.text = ""
+            kb.clipTime = 0
+            Clipboard.text = "12 Main Street"
+            kb.clipTime = 0
+            Clipboard.text = "hunter2"
+            var x = kb.width / 6, y = 30 * kb.sy
+            kb.startTouch(7, x, y)
+            kb.moveTouch(7, x + 60 * kb.sx, y)
+            check("swiping the chip: it reads Paste and delete", kb.chipSwiped, kb.chipSwiped)
+            kb.endTouch(7, x + 60 * kb.sx, y, false)
+            check("swipe: pastes the latest copy", text() === "hunter2", JSON.stringify(text()))
+            check("swipe: deletes it from the clipboard and the history", Clipboard.text === ""
+                  && JSON.stringify(kb.clipHistory) === JSON.stringify(["12 Main Street"]),
+                  JSON.stringify(Clipboard.text) + " " + JSON.stringify(kb.clipHistory))
+            clearText()
+            check("clipboard emptied, history left: the chip offers the newest copy, with no preview",
+                  kb.pasteChip && kb.chipText === "12 Main Street" && kb.clipPreview === "",
+                  kb.pasteChip + " " + JSON.stringify(kb.chipText) + " " + JSON.stringify(kb.clipPreview))
+            tapBar(0)
+            check("tapping it pastes that copy", text() === "12 Main Street", JSON.stringify(text()))
+            clearText()
+            kb.startTouch(7, x, y)
+            kb.moveTouch(7, x + 10 * kb.sx, y)
+            kb.endTouch(7, x + 10 * kb.sx, y, false)
+            check("a small move is still a tap (pastes, keeps the copy)", text() === "12 Main Street"
+                  && kb.clipHistory.length === 1 && !kb.chipSwiped, JSON.stringify(text()) + " " + kb.clipHistory.length)
+            clearText()
+            kb.clipTime = 0
+            Clipboard.text = "s3cret"
+            MInputMethodQuick.hiddenText = true
+        },
+        function () {
+            var x = kb.width / 6, y = 30 * kb.sy
+            check("password field: the chip, no preview", kb.pasteChip && kb.clipPreview === "", JSON.stringify(kb.clipPreview))
+            var m = kb.clipMenuPanel
+            kb.startTouch(7, x, y)
+            kb.chipHeld()
+            check("password field: holding shows only Delete latest copy, no copies", kb.clipMenuOpen && m.rows === 1
+                  && !kb.clipMenuFull && kb.clipHistory.length > 0, kb.clipMenuOpen + " " + m.rows)
+            kb.endTouch(7, x, y, true)
+            kb.startTouch(7, x, y)
+            kb.moveTouch(7, x - 60 * kb.sx, y)
+            kb.endTouch(7, x - 60 * kb.sx, y, false)
+            check("password field: swiping pastes the password and deletes it", text() === "s3cret"
+                  && Clipboard.text === "" && kb.clipHistory.indexOf("s3cret") < 0,
+                  JSON.stringify(text()) + " " + JSON.stringify(Clipboard.text) + " " + JSON.stringify(kb.clipHistory))
+            clearText()
+            MInputMethodQuick.hiddenText = false
+            kb.storeLoader.item.customKeys = true
+        },
+        function () {
+            // Clipboard emptied, history left: the Custom keys row still has the Paste chip.
+            check("custom keys: the chip from the history when the clipboard is empty",
+                  Clipboard.text === "" && kb.customTargetAt((6 + 2) * kb.width / 10) === "paste",
+                  kb.customTargetAt((6 + 2) * kb.width / 10))
+            // The Paste chip on the Custom keys row swipes the same way.
+            kb.clipTime = 0
+            Clipboard.text = "one-time code 4711"
+            var cx = (6 + 2) * kb.width / 10, cy = kb.barHeight / 2
+            kb.startTouch(12, cx, cy)
+            kb.moveTouch(12, cx - 60 * kb.sx, cy)
+            kb.endTouch(12, cx - 60 * kb.sx, cy, false)
+            check("custom keys: swiping the chip pastes and deletes", text() === "one-time code 4711"
+                  && Clipboard.text === "" && kb.clipHistory.indexOf("one-time code 4711") < 0,
+                  JSON.stringify(text()) + " " + JSON.stringify(Clipboard.text))
+            clearText()
+            kb.storeLoader.item.customKeys = false
+            MInputMethodQuick.contentType = Maliit.UrlContentType
+        },
+        function () {
+            check("a field without suggestions: the bar shows the chip from the history",
+                  Clipboard.text === "" && kb.barVisible && kb.pasteChip, kb.barVisible + " " + kb.pasteChip)
+            MInputMethodQuick.contentType = Maliit.NumberContentType
+        },
+        function () {
+            check("number pad: the strip shows the chip from the history", kb.padPage && kb.padStrip && kb.pasteChip,
+                  kb.padPage + " " + kb.padStrip + " " + kb.pasteChip)
+            MInputMethodQuick.contentType = Maliit.FreeTextContentType
+            kb.storeLoader.item.clipHistory = 1
+            Clipboard.text = ""
+        },
         // A word typed in capitals is not learned in capitals: "IS" must not turn "is" into "IS".
         function () {
             clearText()
@@ -1142,9 +1350,12 @@ Item {
             tapCustom(7)
             check("tapping the paste chip pastes", text() === "hello world", JSON.stringify(text()))
             pressCustom(7)
-            kb.armClear()        // what the hold timer does
-            releaseCustom(7)
-            check("holding the paste chip clears the clipboard", Clipboard.text === "" && text() === "hello world",
+            kb.chipHeld()        // what the hold timer does
+            var cm = kb.clipMenuPanel
+            check("holding the paste chip opens its menu", kb.clipMenuOpen && cm.rows === 1, kb.clipMenuOpen + " " + cm.rows)
+            kb.moveTouch(12, cm.x + cm.width / 2, cm.y + cm.pad + cm.rowH / 2)
+            kb.endTouch(12, cm.x + cm.width / 2, cm.y + cm.pad + cm.rowH / 2, false)
+            check("Delete latest copy clears the clipboard", Clipboard.text === "" && text() === "hello world",
                   JSON.stringify(Clipboard.text) + " " + JSON.stringify(text()))
             check("nothing to paste: the right side is empty", kb.customTargetAt(7.5 * kb.width / 10) === "", "")
             // Not on the number pads or the emoji page.

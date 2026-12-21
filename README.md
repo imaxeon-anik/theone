@@ -20,7 +20,12 @@ the emoji are Google's Noto Emoji.
 - Suggestion bar like iOS: the typed word in quotes, the autocorrection
   highlighted, and next-word predictions after a space
 - Copy and paste: a **Paste** chip on the left of the suggestion bar whenever the clipboard
-  has text (hold it to clear the clipboard), and **Cut** and **Copy** while text is selected
+  has text: tap to paste, swipe to paste and delete the copy (for passwords), hold for
+  Delete latest copy. **Cut** and **Copy** while text is selected
+- Clipboard history (optional, Settings → Clipboard history): hold the Paste chip to pick one
+  of up to 5 recent copies, or Clear clipboard. Kept in memory only, never shown in password
+  fields. The keyboard only sees the clipboard while it is open, so of copies made with it
+  closed only the latest is kept
 - Autocorrect on space, punctuation and return; backspace right after a correction
   undoes it, and the keyboard then keeps that word
 - Learns your words and which word tends to follow which, kept in a small SQLite database

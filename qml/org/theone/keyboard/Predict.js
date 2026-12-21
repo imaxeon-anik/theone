@@ -149,7 +149,7 @@ function takeChanges() {
     return out
 }
 
-// Forget learned words: every language's, also those kept in memory for a switch back.
+// Forget remembered words: every language's, also those kept in memory for a switch back.
 function forgetAll() {
     for (var code in saved) {
         saved[code].user = { w: {}, f: {}, b: {} }

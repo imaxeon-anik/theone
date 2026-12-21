@@ -185,6 +185,7 @@ Rectangle {
     signal openSettings()             // "Keyboard Settings…" in the hold menu
     property alias holdMenuPanel: langMenu   // for the tests
     property alias slideMenuTimer: slideMenuTimer   // for the tests
+    property alias clipMenuPanel: clipMenu          // for the tests
     signal contextWanted()          // asks the plugin to call syncContext() with fresh text
 
     // --- suggestions ----------------------------------------------------------------
@@ -199,7 +200,7 @@ Rectangle {
     property var bar: []              // [{ text, quoted, auto }]
     property int barPressed: -1
     // The bar also shows where suggestions are off, when there is something to paste.
-    readonly property bool barVisible: !customRow && ((predictions || clipboardText !== "" || hasSelection)
+    readonly property bool barVisible: !customRow && ((predictions || chipText !== "" || hasSelection)
                                        && page !== "emoji" && !emojiSearch && !padPage
                                        || padStrip)
     // Custom keys (Settings -> Custom keys): a row of the user's own keys in place of the
@@ -236,17 +237,22 @@ Rectangle {
             return slot < customChars.length ? "c" + slot : ""
         if (hasSelection)
             return hiddenText ? "" : slot < 8 ? "cut" : "copy"
-        return clipboardText !== "" ? "paste" : ""
+        return chipText !== "" ? "paste" : ""
     }
     // Number pads: the strip shows only while there is something to paste or a selection.
     // It stays while digits are typed, so the pad does not jump.
-    readonly property bool padStrip: padPage && (clipboardText !== "" || hasSelection)
+    readonly property bool padStrip: padPage && (chipText !== "" || hasSelection)
     // Paste chip: the clipboard's text, offered in the bar's left slot while no word is being
-    // typed. On Sailfish the keyboard is where you paste. Hold it to clear the clipboard.
+    // typed. On Sailfish the keyboard is where you paste. Tap: paste. Swipe: paste and delete.
+    // Hold: a menu (the recent copies with Clipboard history on, else Delete latest copy).
     property var previewClipboard: null   // desktop preview: the clipboard's text
     readonly property string clipboardText: previewClipboard !== null ? String(previewClipboard)
                                           : clipboard.item ? clipboard.item.text : ""
-    readonly property bool pasteChip: clipboardText !== "" && page !== "emoji" && !emojiSearch
+    // What the chip pastes: the clipboard, or with Clipboard history on and the clipboard
+    // emptied (a password app clears it), the newest copy in the history.
+    readonly property string chipText: clipboardText !== "" || hiddenText || clipLimit < 2 || clipHistory.length === 0
+                                       ? clipboardText : String(clipHistory[0])
+    readonly property bool pasteChip: chipText !== "" && page !== "emoji" && !emojiSearch
                                       && (padPage || (word === "" && !brokenWord && !swiping)) && !hasSelection
     // Edit bar: while the app has text selected, the bar is Cut | Copy | Paste, as in iOS's
     // edit menu. The plugin reports the selected text (empty when there is none).
@@ -273,15 +279,96 @@ Rectangle {
     // the selection back. Turn on where selecting does not copy.
     property bool editPaste: false
     readonly property bool editBar: hasSelection && page !== "emoji" && !emojiSearch
-    property bool clearArmed: false       // the chip was held: letting go clears the clipboard
-    function armClear() { clearArmed = true }   // the chip held (the timer, or a test)
+
+    // Clipboard history (issue #3): the last copies the keyboard saw, newest first, for the
+    // Paste chip's hold menu. Settings: 1 is off, 2-5 how many. In memory only: never saved,
+    // gone when the keyboard restarts. The keyboard only sees the clipboard while it is open,
+    // so of copies made while it is closed only the latest is kept (when it opens).
+    readonly property int clipLimit: store.item ? Math.max(1, Math.min(5, Math.round(Number(store.item.clipHistory)) || 1)) : 1
+    property var clipHistory: []
+    property real clipTime: 0             // when clipHistory[0] came in
+    property bool clipMenuOpen: false     // the chip is held and its list is showing
+    property int clipMenuIndex: -1        // the row under the finger, -1 for none
+    // Holding the chip always opens a menu. With the history on, outside password fields:
+    // the copies, then Clear clipboard. Otherwise (history off, or a password field: no
+    // copies shown there) one row, Delete latest copy.
+    readonly property bool clipMenuFull: clipLimit > 1 && !hiddenText
+    onClipLimitChanged: clipHistory = clipLimit > 1 ? clipHistory.slice(0, clipLimit) : []
+    onClipboardTextChanged: noteClip(clipboardText)
+    // Selecting in Sailfish copies as the selection grows ("hello", then "hello there"), and
+    // the clipboard empties for a moment in between: keep only what the selection ended as.
+    function noteClip(text) {
+        if (clipLimit < 2 || hiddenText || text === "")
+            return
+        var now = Date.now()
+        var h = clipHistory.slice()
+        if (h.length > 0 && now - clipTime < 3000 && (text.indexOf(h[0]) >= 0 || h[0].indexOf(text) >= 0))
+            h.shift()
+        var i = h.indexOf(text)
+        if (i >= 0)
+            h.splice(i, 1)
+        h.unshift(text)
+        clipHistory = h.slice(0, clipLimit)
+        clipTime = now
+    }
+    // The chip held (the timer, or a test): its menu.
+    function chipHeld() {
+        clipMenuOpen = true
+        clipMenuIndex = -1
+    }
+    // Let go on a row of the menu: paste that copy, Clear clipboard (the history and the
+    // clipboard), or Delete latest copy.
+    function clipMenuPick() {
+        var i = clipMenuIndex
+        clipMenuOpen = false
+        clipMenuIndex = -1
+        if (i < 0)
+            return
+        if (!clipMenuFull) {
+            deleteLatest()
+        } else if (i >= clipHistory.length) {
+            clipHistory = []
+            clearClipboard()
+        } else {
+            pasteText(clipHistory[i])
+        }
+    }
+    // Swipe the chip: paste once. The copy is pasted, then deleted from the clipboard and
+    // from the history (for a password: it is left nowhere).
+    property bool chipSwiped: false
+    function pasteOnce() {
+        if (chipText === "")
+            return
+        pasteText(chipText)
+        deleteLatest()
+    }
+    // The latest copy (what the chip pastes), out of the clipboard and the history.
+    function deleteLatest() {
+        var text = chipText
+        if (text === "")
+            return
+        var i = clipHistory.indexOf(text)
+        if (i >= 0) {
+            var h = clipHistory.slice()
+            h.splice(i, 1)
+            clipHistory = h
+        }
+        if (clipboardText === text)
+            clearClipboard()
+    }
+    readonly property real chipSwipe: 40   // reference units sideways for a swipe, not a tap
+    function clipPreviewOf(text) {
+        return text.slice(0, 200).replace(/\s+/g, " ").trim()
+    }
     // The chip's one-line preview. None in password fields: a copied password would show.
-    // Only the start is cleaned up, so a huge clipboard costs nothing.
+    // None for a copy from the history (the clipboard was emptied, a password app does that):
+    // only what is on the clipboard now is shown. Only the start is cleaned up, so a huge
+    // clipboard costs nothing.
     property bool hiddenText: false
     // An address or search field (the browser's): no suggestions, but swipe typing works.
     property bool urlField: false
-    readonly property string clipPreview: hiddenText ? ""
-                                        : clipboardText.slice(0, 200).replace(/\s+/g, " ").trim()
+    readonly property string clipPreview: hiddenText || clipboardText === "" ? ""
+                                        : chipText.slice(0, 200).replace(/\s+/g, " ").trim()
     readonly property color clearColor: silica ? ambienceColor : "#ff9f0a"
     // Swiping needs the word list, so not in password, URL, e-mail or number fields.
     readonly property bool canSwipe: swipeEnabled && (predictions || urlField) && page === "letters" && !emojiSearch
@@ -443,7 +530,10 @@ Rectangle {
     }
 
     function pasteClipboard() {
-        var text = clipboardText
+        pasteText(chipText)
+    }
+
+    function pasteText(text) {
         if (text === "")
             return
         lastEditTime = Date.now()
@@ -571,7 +661,7 @@ Rectangle {
         }
     }
 
-    // Settings -> Forget learned words counts /apps/theone-keyboard/forget up. The database
+    // Settings -> Forget remembered words counts /apps/theone-keyboard/forget up. The database
     // remembers the last request handled, so one made while the keyboard wasn't running
     // is handled at the next start.
     function checkForget() {
@@ -1015,7 +1105,6 @@ Rectangle {
             var ct = customTargetAt(px)
             touches[id] = { key: null, custom: ct, startX: px, lastX: px, done: false, mode: "" }
             customPressed = ct
-            clearArmed = false
             if (ct !== "")
                 buzz()
             if (ct === "paste")
@@ -1030,7 +1119,6 @@ Rectangle {
                             edit: slotIt && slotIt.edit ? slotIt.edit : "",
                             startX: px, lastX: px, done: false, mode: "" }
             barPressed = slotItem(slot) ? slot : -1
-            clearArmed = false
             if (paste)
                 pasteHold.restart()
             return
@@ -1077,6 +1165,22 @@ Rectangle {
         var t = touches[id]
         if (!t || t.done)
             return
+        if (clipMenuOpen && (t.custom !== undefined || t.bar !== undefined)) {
+            // The chip's list: the row under the finger, none off the list.
+            var r = Math.floor((py - clipMenu.y - clipMenu.pad) / clipMenu.rowH)
+            clipMenuIndex = px >= clipMenu.x && px < clipMenu.x + clipMenu.width && r >= 0 && r < clipMenu.rows ? r : -1
+            return
+        }
+        if ((t.paste || t.custom === "paste") && !clipMenuOpen
+                && (t.swiped || Math.abs(px - t.startX) > chipSwipe * sx)) {
+            // Sideways on the chip: paste once (on release).
+            if (!t.swiped) {
+                t.swiped = true
+                pasteHold.stop()
+                chipSwiped = true
+            }
+            return
+        }
         if (t.custom !== undefined) {
             // Sliding off a custom-row key cancels it, as on a key.
             customPressed = py < barHeight && customTargetAt(px) === t.custom ? t.custom : ""
@@ -1177,18 +1281,31 @@ Rectangle {
             refreshPressed()
             return
         }
+        if (clipMenuOpen && (t.custom !== undefined || t.bar !== undefined)) {
+            customPressed = ""
+            barPressed = -1
+            pasteHold.stop()
+            if (cancelled)
+                clipMenuIndex = -1
+            clipMenuPick()
+            return
+        }
+        if (t.swiped) {
+            // Let go off the bar (slid down onto the keys): nothing, as for a tap.
+            customPressed = ""
+            barPressed = -1
+            chipSwiped = false
+            if (!cancelled && py < barHeight)
+                pasteOnce()
+            return
+        }
         if (t.custom !== undefined) {
             customPressed = ""
             pasteHold.stop()
-            var carmed = clearArmed
-            clearArmed = false
             if (cancelled || t.custom === "" || py >= barHeight || customTargetAt(px) !== t.custom)
                 return
             if (t.custom === "paste") {
-                if (carmed)
-                    clearClipboard()
-                else
-                    pasteClipboard()
+                pasteClipboard()
             } else if (t.custom === "cut" || t.custom === "copy") {
                 editAction(t.custom)
             } else {
@@ -1199,15 +1316,10 @@ Rectangle {
         if (t.bar !== undefined) {
             barPressed = -1
             pasteHold.stop()
-            var armed = clearArmed
-            clearArmed = false
             if (cancelled || py >= barHeight || Math.floor(px / (width / 3)) !== t.bar)
                 return
             if (t.paste) {
-                if (armed)
-                    clearClipboard()
-                else
-                    pasteClipboard()
+                pasteClipboard()
             } else if (t.edit !== "") {
                 editAction(t.edit)
             } else {
@@ -1319,7 +1431,9 @@ Rectangle {
         slideMenuTimer.stop()
         repeatTimer.stop()
         pasteHold.stop()
-        clearArmed = false
+        clipMenuOpen = false
+        clipMenuIndex = -1
+        chipSwiped = false
         customPressed = ""
         popupKey = null
         accentKey = null
@@ -1420,7 +1534,7 @@ Rectangle {
     Timer {
         id: pasteHold
         interval: 500
-        onTriggered: kb.armClear()
+        onTriggered: kb.chipHeld()
     }
 
     Timer {
@@ -1594,12 +1708,13 @@ Rectangle {
             }
         }
 
-        // The paste chip, on the right: tap to paste, hold to clear the clipboard.
+        // The paste chip, on the right: tap to paste, swipe to paste and delete, hold for the menu.
         Rectangle {
             id: customChip
-            readonly property bool armed: kb.clearArmed && kb.customPressed === "paste"
+            // Swiped: orange.
+            readonly property bool armed: kb.chipSwiped && kb.customPressed === "paste"
             readonly property color ink: armed ? kb.clearColor : kb.textColor
-            visible: kb.clipboardText !== "" && !kb.hasSelection
+            visible: kb.chipText !== "" && !kb.hasSelection
             x: 6 * customRowView.slotW + 3 * kb.unit
             width: 4 * customRowView.slotW - 6 * kb.unit
             height: customRowView.keyH
@@ -1625,7 +1740,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     elide: Text.ElideRight
-                    text: customChip.armed ? "Clear clipboard" : "Paste"
+                    text: kb.chipSwiped ? "Paste and delete" : "Paste"
                     color: customChip.ink
                     font.family: kb.fontFamily
                     font.pixelSize: 19 * kb.unit
@@ -1635,7 +1750,7 @@ Rectangle {
                     elide: Text.ElideRight
                     maximumLineCount: 1
                     visible: text !== ""
-                    text: customChip.armed ? "Release to clear" : kb.clipPreview
+                    text: kb.clipPreview
                     color: kb.alpha(kb.textColor, 0.72)
                     font.family: kb.fontFamily
                     font.pixelSize: 13 * kb.unit
@@ -1688,10 +1803,10 @@ Rectangle {
                     font.pixelSize: 24 * kb.unit
                 }
 
-                // Paste chip: "Paste" over a one-line preview; held, "Clear clipboard".
+                // Paste chip: "Paste" over a one-line preview; swiped, "Paste and delete" in orange.
                 Rectangle {
                     id: chipBox
-                    readonly property bool armed: kb.clearArmed && kb.barPressed === index
+                    readonly property bool armed: kb.chipSwiped && kb.barPressed === index
                     readonly property color ink: armed ? kb.clearColor : kb.textColor
                     visible: parent.chip
                     anchors.centerIn: parent
@@ -1719,7 +1834,7 @@ Rectangle {
                         Text {
                             width: parent.width
                             elide: Text.ElideRight
-                            text: chipBox.armed ? "Clear clipboard" : "Paste"
+                            text: kb.chipSwiped ? "Paste and delete" : "Paste"
                             color: chipBox.ink
                             font.family: kb.fontFamily
                             font.pixelSize: 19 * kb.unit
@@ -1729,7 +1844,7 @@ Rectangle {
                             elide: Text.ElideRight
                             maximumLineCount: 1
                             visible: text !== ""
-                            text: chipBox.armed ? "Release to clear" : kb.clipPreview
+                            text: kb.clipPreview
                             color: kb.alpha(kb.textColor, 0.72)
                             font.family: kb.fontFamily
                             font.pixelSize: 13 * kb.unit
@@ -2022,6 +2137,54 @@ Rectangle {
                         GradientStop { position: 0.5; color: kb.alpha(kb.ambienceColor, 0.6) }
                         GradientStop { position: 1; color: "transparent" }
                     }
+                }
+            }
+        }
+    }
+
+    // The Paste chip's hold menu (Clipboard history on): earlier copies, newest first, then
+    // Clear clipboard (the history and the clipboard). It hangs below the bar, under the
+    // chip: slide down to a row and let go.
+    Rectangle {
+        id: clipMenu
+        readonly property int rows: kb.clipMenuFull ? kb.clipHistory.length + 1 : 1
+        readonly property real pad: kb.silica ? 0 : 6 * kb.unit
+        readonly property real rowH: Math.min(kb.silica ? 56 : 50,
+                                              (kb.height / kb.sy - L.BAND[0][0] - 16) / Math.max(1, rows)) * kb.sy
+        visible: kb.clipMenuOpen
+        x: kb.silica ? 0 : kb.customRow ? kb.width - width - 9 * kb.sx : 9 * kb.sx
+        y: kb.barHeight
+        z: 20
+        width: kb.silica ? kb.width : 340 * kb.sx
+        height: rows * rowH + 2 * pad
+        radius: kb.silica ? 0 : 10 * kb.unit
+        color: kb.silica ? kb.alpha(kb.themeDimmer, 0.97) : kb.popupColor
+        border.color: kb.popupBorderColor
+        border.width: kb.silica ? 0 : 1
+
+        Repeater {
+            model: clipMenu.rows
+            delegate: Rectangle {
+                readonly property bool picked: index === kb.clipMenuIndex
+                readonly property bool clear: index === clipMenu.rows - 1
+                x: clipMenu.pad
+                y: clipMenu.pad + index * clipMenu.rowH
+                width: clipMenu.width - 2 * clipMenu.pad
+                height: clipMenu.rowH
+                radius: kb.silica ? 0 : 8 * kb.unit
+                color: !picked ? "transparent" : kb.silica ? kb.alpha(kb.ambienceColor, 0.28) : kb.menuPickColor
+                Text {
+                    x: 14 * kb.unit
+                    width: parent.width - 28 * kb.unit
+                    anchors.verticalCenter: parent.verticalCenter
+                    horizontalAlignment: kb.silica && clear ? Text.AlignHCenter : Text.AlignLeft
+                    elide: Text.ElideRight
+                    text: !kb.clipMenuFull ? "Delete latest copy" : clear ? "Clear clipboard"
+                                                                         : kb.clipPreviewOf(String(kb.clipHistory[index]))
+                    color: clear ? kb.clearColor : picked ? kb.menuPickTextColor : kb.textColor
+                    font.family: kb.fontFamily
+                    font.weight: !kb.silica ? Font.Normal : picked ? Font.DemiBold : Font.Light
+                    font.pixelSize: 22 * kb.unit
                 }
             }
         }
