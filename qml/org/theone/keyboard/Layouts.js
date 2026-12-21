@@ -68,9 +68,24 @@ function letterRow(chars, row) {
 // With more than one language the strip below the keys holds the globe key, and the
 // emoji key moves next to 123, as on iOS. Compact: no strip, so no globe (swipe on space
 // switches language), and the emoji key always sits next to 123. emoji false: no emoji key.
-function bottomRow(modeLabel, modeTarget, multi, compact, emoji) {
+// mic (a voice model is installed for the language): the dictation key, on the right of
+// the strip, or in compact next to 123 and emoji, as on the iPhone SE.
+function bottomRow(modeLabel, modeTarget, multi, compact, emoji, mic) {
     var keys
-    if (emoji && (multi || compact))
+    if (compact && mic)
+        keys = emoji ? [
+            { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 70, row: 3 },
+            { type: "emoji", x: 88, w: 70, row: 3 },
+            { type: "mic", x: 167, w: 70, row: 3 },
+            { type: "space", x: 246, w: 209, row: 3 },
+            { type: "return", x: 465, w: 144, row: 3 }
+        ] : [
+            { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 70, row: 3 },
+            { type: "mic", x: 88, w: 70, row: 3 },
+            { type: "space", x: 167, w: 288, row: 3 },
+            { type: "return", x: 465, w: 144, row: 3 }
+        ]
+    else if (emoji && (multi || compact))
         keys = [
             { type: "mode", label: modeLabel, target: modeTarget, x: 9, w: 70, row: 3 },
             { type: "emoji", x: 88, w: 70, row: 3 },
@@ -87,6 +102,8 @@ function bottomRow(modeLabel, modeTarget, multi, compact, emoji) {
         keys.push({ type: "globe", x: 9, w: 102, row: 4, bare: true })
     else if (!compact && emoji)
         keys.push({ type: "emoji", x: 9, w: 102, row: 4, bare: true })
+    if (!compact && mic)
+        keys.push({ type: "mic", x: REF_W - 9 - 102, w: 102, row: 4, bare: true, icx: REF_W - STRIP_ICON.cx })
     return keys
 }
 
@@ -118,11 +135,13 @@ function finish(keys, lang) {
 }
 
 // lang: a Languages.js code (default English); multi: more than one language is on;
-// compact: the compact layout; emoji: false hides the emoji key (default shown).
-function keysFor(page, lang, multi, compact, emoji, padStrip) {
+// compact: the compact layout; emoji: false hides the emoji key (default shown);
+// mic: the dictation key.
+function keysFor(page, lang, multi, compact, emoji, padStrip, mic) {
     var keys
     compact = compact === true
     emoji = emoji !== false
+    mic = mic === true
     if (page === "numpad" || page === "phonepad")
         return finish(padKeys(page === "phonepad", padStrip === true ? BAND[0][0] : 0, G.get(lang).abc || "ABC"), lang)
     if (page === "numbers") {
@@ -131,14 +150,14 @@ function keysFor(page, lang, multi, compact, emoji, padStrip) {
             .concat([{ type: "mode", label: "#+=", target: "symbols", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji))
+            .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji, mic))
     } else if (page === "symbols") {
         keys = charRow(["[", "]", "{", "}", "#", "%", "^", "*", "+", "="], MARGIN, PITCH, KEY_W, 0)
             .concat(charRow(["_", "\\", "|", "~", "<", ">", "€", "£", "¥", "•"], MARGIN, PITCH, KEY_W, 1))
             .concat([{ type: "mode", label: "123", target: "numbers", x: SHIFT_X, w: SHIFT_W, row: 2 }])
             .concat(spread([".", ",", "?", "!", "'"], 2))
             .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji))
+            .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji, mic))
     } else {
         var rows = G.get(lang).rows
         var r3 = rows[2].split("")
@@ -155,7 +174,7 @@ function keysFor(page, lang, multi, compact, emoji, padStrip) {
                 .concat(letterRow(r3, 2))
                 .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
         }
-        keys = keys.concat(bottomRow("123", "numbers", multi, compact, emoji))
+        keys = keys.concat(bottomRow("123", "numbers", multi, compact, emoji, mic))
     }
     return finish(keys, lang)
 }
@@ -209,7 +228,7 @@ function hitTest(keys, x, y, compact) {
             best = k
         }
     }
-    // The bottom strip only has the emoji (or globe) key on the left.
+    // The bottom strip's keys (emoji or globe left, mic right) answer only on themselves.
     if (best && best.row === 4 && bestDist > 0 && !pad)
         return null
     return best

@@ -5,7 +5,7 @@ import QtQuick 2.6
 Canvas {
     id: icon
 
-    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe | clipboard | cut | copy | clock
+    property string name: ""          // shift | shiftOn | capsLock | backspace | return | emoji | search | globe | clipboard | cut | copy | clock | mic
     property color color: "#ffffff"
     property color cutout: "#1f1f1f"  // face details of the emoji icon
     property real scaleFactor: 1
@@ -14,7 +14,7 @@ Canvas {
         "shift": [28, 25], "shiftOn": [28, 25], "capsLock": [28, 27],
         "backspace": [29, 25], "return": [28, 25], "emoji": [39, 39], "search": [18, 18],
         "globe": [34, 34], "clipboard": [22, 27], "cut": [26, 26], "copy": [24, 26],
-        "clock": [26, 26]
+        "clock": [26, 26], "mic": [22, 32]
     })
     readonly property var box: boxes[name] || [24, 24]
 
@@ -165,6 +165,19 @@ Canvas {
             ctx.beginPath()
             ctx.roundedRect(6.2, 1.2, 9.6, 5.6, 1.6, 1.6)
             ctx.fill()
+        } else if (name === "mic") {
+            // capsule, the cradle under it, stem and base
+            ctx.beginPath()
+            ctx.roundedRect(6, 1.2, 10, 18.6, 5, 5)
+            ctx.fill()
+            ctx.lineWidth = 2.2
+            ctx.beginPath()
+            ctx.arc(11, 12.4, 8.6, 0, Math.PI, false)
+            ctx.moveTo(11, 21)
+            ctx.lineTo(11, 29.6)
+            ctx.moveTo(6.4, 29.6)
+            ctx.lineTo(15.6, 29.6)
+            ctx.stroke()
         } else if (name === "clock") {
             // Circle, hands at about 10:10, same idea as the iPhone recents icon.
             ctx.lineWidth = 2.2

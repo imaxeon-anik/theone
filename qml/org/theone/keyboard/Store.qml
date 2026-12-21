@@ -104,6 +104,12 @@ Item {
         key: "/apps/theone-keyboard/language"
         defaultValue: "en"
     }
+    property alias voiceModels: vm.value   // languages with a voice model installed: "en" (theone-voice writes it)
+    ConfigurationValue {
+        id: vm
+        key: "/apps/theone-keyboard/voice-models"
+        defaultValue: ""
+    }
 
     property alias learnedCount: lc.value  // how many words are learned (Settings shows it)
     ConfigurationValue {

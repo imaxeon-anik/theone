@@ -52,7 +52,9 @@ the emoji are Google's Noto Emoji.
 - Auto-Correction can be turned off, keeping the suggestions (`theone-keyboard autocorrect on|off`)
 - Key vibration that follows the phone's touch-vibration setting, and can be turned off
   for the keyboard alone (`theone-keyboard vibration on|off`)
-- No voice input
+- Optional voice typing (English for now), offline on the phone: install the
+  `theone-keyboard-voice` package, download the model in Settings → Languages, then tap the
+  mic key. Models, sizes and licences: [docs/voice-models.md](docs/voice-models.md)
 
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.

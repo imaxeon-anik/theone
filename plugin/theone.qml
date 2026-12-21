@@ -53,6 +53,36 @@ Item {
                                                     0, "", Maliit.KeyClick)
             onContextWanted: root.syncContext(true)
             onHeightChanged: root.updateRegion()
+            onVoiceStop: if (voice.item) voice.item.call("Stop", undefined)
+        }
+    }
+
+    // Dictation: the voice service (theone-voice, started by D-Bus) is only called while the
+    // mic is on, so the keyboard never starts it otherwise.
+    Loader {
+        id: voice
+        active: keyboard.voiceState !== ""
+        sourceComponent: DBusInterface {
+            service: "org.theone.voice"
+            path: "/org/theone/voice"
+            iface: "org.theone.voice"
+            signalsEnabled: true
+            function listening() { keyboard.voiceListening() }
+            // A phrase that arrives after the keyboard was hidden has nowhere sensible to go.
+            function phrase(text, joined) {
+                if (MInputMethodQuick.active)
+                    keyboard.voicePhrase(text, joined)
+            }
+            function stopped(reason) { keyboard.voiceStopped(reason) }
+            Component.onCompleted: call("Start", [keyboard.language], function (ok) {
+                if (!ok)
+                    keyboard.voiceStopped("error: could not start")
+            }, function (name, message) {
+                if (name === "org.freedesktop.DBus.Error.ServiceUnknown")
+                    keyboard.voiceUnavailable()
+                else
+                    keyboard.voiceStopped("error: " + message)
+            })
         }
     }
 
@@ -137,6 +167,7 @@ Item {
                 root.updateAutoCaps()
                 settle.restart()
             } else {
+                keyboard.stopVoice()
                 keyboard.endAllTouches()
                 keyboard.flush(true)
             }

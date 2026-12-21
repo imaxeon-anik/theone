@@ -79,8 +79,80 @@ Page {
         recheck.restart()
     }
 
-    Component.onCompleted: readActive()
+    Component.onCompleted: {
+        readActive()
+        dbusDaemon.call("ListActivatableNames", undefined, function (names) {
+            page.voiceInstalled = names.indexOf("org.theone.voice") >= 0
+        })
+    }
     onStatusChanged: if (status === PageStatus.Activating) readActive()
+
+    // Voice typing (the theone-keyboard-voice package): its service downloads and deletes each
+    // language's model. voiceInfo[code]: { state: unavailable | available | downloading |
+    // installed, size, received, error }.
+    property bool voiceInstalled: false
+    property var voiceInfo: ({})
+    function setVoice(code, changes) {
+        var all = {}, one = {}
+        for (var c in voiceInfo)
+            all[c] = voiceInfo[c]
+        for (var k in all[code] || {})
+            one[k] = all[code][k]
+        for (var n in changes)
+            one[n] = changes[n]
+        all[code] = one
+        voiceInfo = all
+    }
+    function readVoice(code) {
+        voiceLink.item.call("Model", [code], function (m) { page.setVoice(code, m) })
+    }
+    function megabytes(bytes) {
+        return Math.round(bytes / 1e6) + " MB"
+    }
+    function voiceText(code) {
+        var v = voiceInfo[code]
+        if (!v)
+            return ""                     // the service hasn't answered yet
+        if (v.state === "unavailable")
+            return "Voice typing: not available yet"
+        if (v.state === "downloading")
+            return "Voice typing: downloading " + Math.floor(100 * (v.received || 0) / v.size) + "%"
+        if (v.state === "installed")
+            return "Voice typing: installed (" + megabytes(v.size) + " download)"
+        return v.error ? "Voice typing: download failed (" + v.error + ")" : "Voice typing: " + megabytes(v.size) + " download"
+    }
+
+    DBusInterface {
+        id: dbusDaemon
+        service: "org.freedesktop.DBus"
+        path: "/org/freedesktop/DBus"
+        iface: "org.freedesktop.DBus"
+    }
+
+    Loader {
+        id: voiceLink
+        active: page.voiceInstalled
+        sourceComponent: DBusInterface {
+            service: "org.theone.voice"
+            path: "/org/theone/voice"
+            iface: "org.theone.voice"
+            signalsEnabled: true
+            function modelChanged(code, state) {
+                page.setVoice(code, { state: state })
+                page.readVoice(code)
+            }
+            function progress(code, received, total) {
+                page.setVoice(code, { state: "downloading", received: received, error: "" })
+            }
+            function downloadFailed(code, reason) {
+                page.setVoice(code, { error: reason })
+            }
+        }
+        onLoaded: {
+            for (var i = 0; i < page.languageCodes.length; ++i)
+                page.readVoice(page.languageCodes[i])
+        }
+    }
 
     DBusInterface {
         id: systemd
@@ -400,15 +472,51 @@ Page {
                       : "Turn on more than one to switch between them."
             }
 
+            Label {
+                visible: page.voiceInstalled
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.Wrap
+                color: Theme.secondaryHighlightColor
+                linkColor: Theme.primaryColor
+                font.pixelSize: Theme.fontSizeExtraSmall
+                textFormat: Text.StyledText
+                text: "Voice typing: download a language's model, then tap the mic key. It runs on the phone, "
+                      + "offline; audio is never saved. Models used: "
+                      + "<a href=\"https://github.com/imaxeon-anik/theone/blob/main/docs/voice-models.md\">voice-models.md</a>"
+                onLinkActivated: Qt.openUrlExternally(link)
+            }
+
             Repeater {
                 model: page.languageCodes
-                delegate: TextSwitch {
-                    text: page.languageNames[modelData]
-                    automaticCheck: false
-                    checked: page.enabledLanguages.indexOf(modelData) >= 0
-                    // The last language that is on can't be turned off.
-                    enabled: !checked || page.enabledLanguages.length > 1
-                    onClicked: page.toggleLanguage(modelData)
+                delegate: Column {
+                    width: parent.width
+                    readonly property var voice: page.voiceInfo[modelData] || {}
+
+                    TextSwitch {
+                        text: page.languageNames[modelData]
+                        description: page.voiceInstalled ? page.voiceText(modelData) : ""
+                        automaticCheck: false
+                        checked: page.enabledLanguages.indexOf(modelData) >= 0
+                        // The last language that is on can't be turned off.
+                        enabled: !checked || page.enabledLanguages.length > 1
+                        onClicked: page.toggleLanguage(modelData)
+                    }
+                    Button {
+                        visible: page.voiceInstalled && voice.state !== undefined && voice.state !== "unavailable"
+                        x: Theme.horizontalPageMargin + Theme.itemSizeExtraSmall - Theme.paddingLarge
+                        preferredWidth: Theme.buttonWidthSmall
+                        text: voice.state === "downloading" ? "Cancel" : voice.state === "installed" ? "Delete" : "Download"
+                        onClicked: {
+                            var code = modelData
+                            if (voice.state === "downloading")
+                                voiceLink.item.call("Cancel", [code])
+                            else if (voice.state === "installed")
+                                remorse.execute("Deleting the voice model", function() { voiceLink.item.call("Delete", [code]) })
+                            else
+                                voiceLink.item.call("Download", [code])
+                        }
+                    }
                 }
             }
 

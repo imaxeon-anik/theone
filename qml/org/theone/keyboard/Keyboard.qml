@@ -159,6 +159,103 @@ Rectangle {
     function forApp(t) {
         return apostrophe === "'" || pasting ? t : t.replace(/'/g, apostrophe)
     }
+
+    // Dictation (the theone-keyboard-voice package): the mic key shows where a voice model is
+    // installed for the language in use (theone-voice lists them in dconf). Not in password
+    // fields. The plugin talks to the voice service.
+    property var previewVoice: null        // desktop preview and tests: ["en"]
+    readonly property var voiceModels: previewVoice ? previewVoice
+                                     : store.item ? String(store.item.voiceModels).split(",") : []
+    property bool voiceMissing: false      // the service did not answer: no mic key until restart
+    readonly property bool micKey: voiceModels.indexOf(language) >= 0 && !voiceMissing && !hiddenText
+    property string voiceState: ""         // "" | starting | listening | stopping
+    property string voiceNote: ""          // the bar's line while dictating, or why it stopped
+    property bool voiceDot: false          // the last phrase typed ends in a full stop the next may continue
+    signal voiceStart(string lang)
+    signal voiceStop()
+
+    // The mic key: start, or stop (the phrase being spoken still comes).
+    function toggleVoice() {
+        if (emojiSearch)
+            return
+        if (voiceState === "stopping") {
+            voiceStopped("")              // the service never said it stopped
+            return
+        }
+        if (voiceState !== "") {
+            stopVoice()
+            return
+        }
+        resetWord()
+        voiceDot = false
+        voiceState = "starting"
+        voiceNote = "Starting\u2026"
+        voiceNoteTimer.stop()
+        voiceStart(language)
+    }
+    function stopVoice() {
+        if (voiceState === "" || voiceState === "stopping")
+            return
+        voiceState = "stopping"
+        voiceStop()
+    }
+    // From the plugin: the microphone is on; a phrase's text; dictation ended (tap, silence,
+    // or "error: ..."); the service is not there.
+    function voiceListening() {
+        if (voiceState === "starting") {
+            voiceState = "listening"
+            voiceNote = "Listening\u2026"
+        }
+    }
+    // joined: it followed a short pause. Each phrase is recognised on its own, so the model
+    // ends the one before with a full stop and starts this one with a capital: after a short
+    // pause that full stop becomes a comma, and a small first word ("and", "the") goes lower
+    // case. Other words keep their capital: English has no list of names to check against.
+    readonly property var voiceSmallWords: ["a", "an", "and", "as", "at", "because", "but", "by",
+        "for", "from", "if", "in", "into", "it", "its", "my", "nor", "of", "on", "or", "our",
+        "so", "that", "the", "their", "then", "this", "to", "when", "which", "while", "with",
+        "your"]
+    function voicePhrase(text, joined) {
+        if (text === "")
+            return
+        voiceListening()
+        dropSelection()
+        lastEditTime = Date.now()
+        syncTimer.restart()
+        if (joined === true && voiceDot && /\.$/.test(recent)) {
+            var first = /^([A-Za-z]+)([\s\S]*)$/.exec(text)
+            if (first && voiceSmallWords.indexOf(first[1].toLowerCase()) >= 0)
+                text = first[1].toLowerCase() + first[2]
+            commit(", " + text, -1, 1)
+            recent = (recent.slice(0, -1) + ", " + text).slice(-4)
+        } else {
+            var lead = recent !== "" && !/\s$/.test(recent) ? " " : ""
+            commit(lead + text, 0, 0)
+            recent = (recent + lead + text).slice(-4)
+        }
+        voiceDot = /[^.]\.$/.test(text)
+        resetWord()
+        var m = /([A-Za-z\u00C0-\u024F\u0400-\u04FF']+)[\s,;:]*$/.exec(text)
+        prevWord = /[.!?]$/.test(text) || !m ? "" : m[1]
+        lastSpaceTime = 0
+        if (shiftState === 1) {
+            shiftState = 0
+            autoShifted = false
+        }
+    }
+    function voiceStopped(reason) {
+        voiceState = ""
+        voiceNote = /^error: /.test(reason) ? "Voice: " + reason.slice(7) : ""
+        if (voiceNote !== "")
+            voiceNoteTimer.restart()
+    }
+    // The service is not installed (any more): forget its models, so the mic key goes.
+    function voiceUnavailable() {
+        voiceMissing = true
+        if (store.item)
+            store.item.voiceModels = ""
+        voiceStopped("error: not installed")
+    }
     property var langMenuKey: null        // the key whose hold menu is open (globe, emoji or 123)
     property int langMenuIndex: 0         // 0: Keyboard Settings…, then the languages; -1: none
     // The hold menu, as on iOS: "Keyboard Settings…" on top; the globe's adds the languages.
@@ -176,7 +273,7 @@ Rectangle {
         return k.type === "mode" && k.row === 3 && !k.pad && !has("globe") && !has("emoji")
     }
 
-    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang, compact, showEmoji, padStrip)
+    readonly property var keys: L.keysFor(page === "emoji" ? "letters" : page, language, multiLang, compact, showEmoji, padStrip, micKey)
     property var pressedIndexes: []
     property var popupKey: null
     property var accentKey: null
@@ -208,7 +305,7 @@ Rectangle {
     property var bar: []              // [{ text, quoted, auto }]
     property int barPressed: -1
     // The bar also shows where suggestions are off, when there is something to paste.
-    readonly property bool barVisible: !customRow && ((predictions || chipText !== "" || hasSelection)
+    readonly property bool barVisible: !customRow && ((predictions || chipText !== "" || hasSelection || voiceNote !== "")
                                        && page !== "emoji" && !emojiSearch && !padPage
                                        || padStrip)
     // Custom keys (Settings -> Custom keys): a row of the user's own keys in place of the
@@ -225,7 +322,7 @@ Rectangle {
         var c = normalizeCustom(s)
         return c.length > 0 ? c : normalizeCustom(",.?!'-")
     }
-    readonly property bool customRow: customKeysOn && !padPage && page !== "emoji" && !emojiSearch
+    readonly property bool customRow: customKeysOn && !padPage && page !== "emoji" && !emojiSearch && voiceNote === ""
     property string customPressed: ""     // the custom-row target under a finger: c0..c5, cut, copy, paste
     // Up to 6 single characters; spaces are ignored and a repeated character counts once.
     function normalizeCustom(s) {
@@ -534,6 +631,8 @@ Rectangle {
 
     // What the bar shows in a slot (0-2): the paste chip, then the suggestions.
     function slotItem(slot) {
+        if (voiceNote !== "")
+            return null
         if (editBar) {
             var e = editItems()
             return slot < e.length ? e[slot] : null
@@ -993,14 +1092,17 @@ Rectangle {
             // tints it the rest of the time.
             readonly property bool lit: k.type === "return" && kb.actionHighlighted
             readonly property bool tinted: kb.silica && k.type === "return" && !lit
+            // The compact mic key while dictating: filled with the highlight colour.
+            readonly property bool live: k.type === "mic" && !k.bare && kb.voiceState !== ""
             // Function keys in the Sailfish style: no glass, dimmer edges and labels.
             readonly property bool fn: kb.silica && !k.bare && (k.type === "shift" || k.type === "backspace"
-                                       || k.type === "mode" || k.type === "emoji" || k.type === "globe")
-            readonly property color ink: lit ? kb.accentTextColor : tinted ? kb.accentColor
+                                       || k.type === "mode" || k.type === "emoji" || k.type === "globe"
+                                       || k.type === "mic")
+            readonly property color ink: live ? kb.accentTextColor : lit ? kb.accentTextColor : tinted ? kb.accentColor
                                        : fn ? kb.secondaryTextColor : kb.textColor
             color: k.bare ? "transparent"
                  : k.plain ? (down ? kb.keyPressedColor : "transparent")   // number pad: no box until pressed
-                 : lit ? kb.accentColor
+                 : lit || live ? kb.accentColor
                  : (down && (k.type !== "char" || k.pad)) ? kb.keyPressedColor
                  : tinted ? kb.returnTintColor
                  : fn ? "transparent"
@@ -1053,18 +1155,19 @@ Rectangle {
                 name: k.type === "shift" ? (kb.emojiSearch ? "shift" : kb.shiftState === 2 ? "capsLock" : kb.shiftState === 1 ? "shiftOn" : "shift")
                     : k.type === "backspace" ? "backspace"
                     : (k.type === "return" && kb.actionLabel === "" && !kb.emojiSearch) ? "return"
+                    : (k.type === "mic" && !k.bare) ? "mic"
                     : ""
             }
 
-            // The emoji or globe key in the strip below the keys.
+            // The emoji or globe key in the strip below the keys, and the mic on its right.
             Icon {
                 visible: k.bare === true && !kb.trackpad
-                x: (L.STRIP_ICON.cx - k.x) * kb.sx - width / 2
+                x: ((k.icx || L.STRIP_ICON.cx) - k.x) * kb.sx - width / 2
                 y: (L.STRIP_ICON.cy - k.y) * kb.sy - height / 2
                 scaleFactor: kb.unit
-                color: kb.textColor
+                color: k.type === "mic" && kb.voiceState !== "" ? kb.accentColor : kb.textColor
                 cutout: kb.solidColor
-                name: k.type === "globe" ? "globe" : k.type === "emoji" ? "emoji" : ""
+                name: k.type === "globe" ? "globe" : k.type === "emoji" ? "emoji" : k.type === "mic" ? "mic" : ""
             }
             // The emoji key next to 123 (two or more languages).
             Icon {
@@ -1113,7 +1216,7 @@ Rectangle {
                 if (ret && kb.actionHighlighted)
                     continue                      // the solid Go/Send key has no edges
                 var fn = k.type === "shift" || k.type === "backspace" || k.type === "mode"
-                      || k.type === "emoji" || k.type === "globe"
+                      || k.type === "emoji" || k.type === "globe" || k.type === "mic"
                 var edge = ret ? kb.returnEdgeColor : fn ? kb.fnEdgeColor : kb.keyEdgeColor
                 var side = ret ? kb.alpha(kb.accentColor, 0.15) : kb.keySideColor
                 var x = (k.x - kb.grow) * kb.sx, y = k.y * kb.sy
@@ -1155,6 +1258,9 @@ Rectangle {
 
     function startTouch(id, px, py) {
         var k = keyAt(px, py)
+        // Any other touch ends dictation, so typed and spoken text don't mix.
+        if (!(k && k.type === "mic"))
+            stopVoice()
         // Rollover typing: a new finger commits the letter under the previous finger.
         for (var other in touches) {
             var t = touches[other]
@@ -1459,6 +1565,8 @@ Rectangle {
                 page = "emoji"
             } else if (k.type === "globe") {
                 nextLanguage()
+            } else if (k.type === "mic") {
+                toggleVoice()
             }
         }
         if (popupKey && t.key === popupKey)
@@ -1592,6 +1700,12 @@ Rectangle {
         id: copiedTimer
         interval: 1200
         onTriggered: kb.copiedFlash = false
+    }
+
+    Timer {
+        id: voiceNoteTimer
+        interval: 3000
+        onTriggered: if (kb.voiceState === "") kb.voiceNote = ""
     }
 
     Timer {
@@ -1838,6 +1952,20 @@ Rectangle {
         height: kb.barHeight
         readonly property real slotW: width / 3
 
+        // While dictating: Starting… / Listening… (in the highlight colour); after an error, why.
+        Text {
+            objectName: "voiceNote"
+            anchors.centerIn: parent
+            anchors.verticalCenterOffset: 1 * kb.sy
+            width: parent.width - 24 * kb.unit
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            visible: kb.voiceNote !== ""
+            text: kb.voiceNote
+            color: kb.voiceState === "listening" ? kb.accentColor : kb.secondaryTextColor
+            font.family: kb.fontFamily
+            font.pixelSize: 24 * kb.unit
+        }
         Repeater {
             model: 3
             delegate: Item {

@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.theone.voice
+Exec=/usr/libexec/theone-keyboard/theone-voice

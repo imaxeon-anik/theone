@@ -5,3 +5,4 @@ preview/local/
 data/.categories-*.json
 __pycache__/
 .env
+voice/sherpa-onnx/
