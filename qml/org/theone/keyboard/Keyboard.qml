@@ -2150,7 +2150,7 @@ Rectangle {
 
     // The hold menu (globe, or emoji / 123 where there is no globe): slide up to an item
     // and let go. It sits above the key that opened it. Classic: the iOS box. Sailfish style:
-    // a full-width panel like Silica's menus, centred rows, a band highlight and a separator.
+    // a full-width panel like Silica's menus, centred rows, a glow highlight and a separator.
     Rectangle {
         id: langMenu
         readonly property real keyTop: kb.langMenuKey ? Math.min(kb.langMenuKey.y, L.BAND[4][0]) : L.BAND[4][0]
@@ -2175,7 +2175,22 @@ Rectangle {
                 width: langMenu.width - 2 * langMenu.pad
                 height: langMenu.rowH
                 radius: kb.silica ? 0 : 8 * kb.unit
-                color: !picked ? "transparent" : kb.silica ? kb.alpha(kb.ambienceColor, 0.28) : kb.menuPickColor
+                color: picked && !kb.silica ? kb.menuPickColor : "transparent"
+                // Sailfish style: a glow across the picked row, as in the clipboard menu.
+                Rectangle {
+                    visible: kb.silica && parent.picked
+                    width: parent.height
+                    height: parent.width
+                    x: (parent.width - width) / 2
+                    y: (parent.height - height) / 2
+                    rotation: 90
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "transparent" }
+                        GradientStop { position: 0.3; color: kb.alpha(kb.ambienceColor, 0.3) }
+                        GradientStop { position: 0.7; color: kb.alpha(kb.ambienceColor, 0.3) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
                 Text {
                     x: kb.silica ? (parent.width - width) / 2 : 14 * kb.unit
                     anchors.verticalCenter: parent.verticalCenter
