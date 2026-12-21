@@ -26,7 +26,7 @@ the emoji are Google's Noto Emoji.
   of up to 5 recent copies, or Clear clipboard. Kept in memory only, never shown in password
   fields; a copy another app clears (a password app does) leaves it too. The keyboard only
   sees the clipboard while it is open, so of copies made with it closed only the latest is
-  kept
+  kept. How it all works, passwords included: [docs/clipboard.md](docs/clipboard.md)
 - Autocorrect on space, punctuation and return; backspace right after a correction
   undoes it, and the keyboard then keeps that word
 - Learns your words and which word tends to follow which, kept in a small SQLite database
