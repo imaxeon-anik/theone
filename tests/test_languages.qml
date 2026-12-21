@@ -66,7 +66,8 @@ Item {
             check(code + ": data loads", load(code), "")
             P.use(code)
             P.init()
-            check(code + ": word list", P.words.length > 40000, P.words.length)
+            // Ukrainian keeps only the subtitle words that are Ukrainian (build_uk_words.py).
+            check(code + ": word list", P.words.length > (code === "uk" ? 25000 : 40000), P.words.length)
             console.log(code + " load + init ms", Date.now() - t0)
             var keys = L.keysFor("letters", code, false)
             check(code + ": every letter of the layout is a key",
@@ -154,6 +155,41 @@ Item {
         check("Russian: swipe (привет)", swipe("привет") === "привет", swipe("привет"))
         check("Russian: emoji search (пицца, сердце)", L.searchEmoji("пицца", 3, "ru")[0] === "🍕"
               && L.searchEmoji("сердце", 3, "ru")[0] === "❤️", L.searchEmoji("сердце", 3, "ru"))
+
+        // --- Ukrainian ------------------------------------------------------------------
+        var uk = L.keysFor("letters", "uk", false)
+        check("Ukrainian: the iPhone's rows (12, 12 with the apostrophe, 10)",
+              row(uk, 0) === "йцукенгшщзхї" && row(uk, 1) === "фівапролджє'" && row(uk, 2) === "ячсмитьбюґ",
+              row(uk, 0) + "|" + row(uk, 1) + "|" + row(uk, 2))
+        var ukTop = uk.filter(function (k) { return k.row === 0 })
+        check("Ukrainian: 12 keys fill the top row",
+              Math.abs(ukTop[0].x - L.MARGIN) < 0.01 && Math.abs(ukTop[11].x + ukTop[11].w - (L.REF_W - L.MARGIN)) < 0.01,
+              ukTop[0].x + " " + (ukTop[11].x + ukTop[11].w))
+        var ukRow3 = uk.filter(function (k) { return k.row === 2 })
+        check("Ukrainian: shift, ten letters and backspace are as wide as the top row's keys",
+              ukRow3.length === 12 && ukRow3[0].type === "shift" && ukRow3[11].type === "backspace"
+              && ukRow3.every(function (k, j) { return Math.abs(k.w - ukTop[j].w) < 0.01 && Math.abs(k.x - ukTop[j].x) < 0.01 }),
+              ukRow3.map(function (k) { return Math.round(k.w) }))
+        var deShift = de.filter(function (k) { return k.type === "shift" })[0]
+        var ruBksp = ru.filter(function (k) { return k.type === "backspace" })[0]
+        check("other languages keep their shift and backspace", deShift.x === 9 && deShift.w === 70
+              && ruBksp.x === 538 && ruBksp.w === 71, deShift.w + " " + ruBksp.w)
+        check("Ukrainian: the letters key reads АБВ on the numbers page",
+              L.keysFor("numbers", "uk", false).some(function (k) { return k.type === "mode" && k.label === "АБВ" }), "")
+        check("Ukrainian: the apostrophe is ʼ; other languages keep '",
+              G.get("uk").apostrophe === "ʼ" && G.get("fr").apostrophe === undefined && G.get("ru").apostrophe === undefined, "")
+        use("uk")
+        check("Ukrainian: a typo (дякуб -> дякую)", auto("дякуб") === "дякую", P.suggest("дякуб"))
+        check("Ukrainian: a missing letter (привт -> привіт)", auto("привт") === "привіт", P.suggest("привт"))
+        check("Ukrainian: apostrophe words are words (пам'ять, м'ясо)", P.isKnown("пам'ять") && P.isKnown("м'ясо"), "")
+        check("Ukrainian: the apostrophe is put in (мясо -> м'ясо)", auto("мясо") === "м'ясо", P.suggest("мясо"))
+        check("Ukrainian: the subtitles' Russian is left out (что, мне, потом)",
+              !P.isKnown("что") && !P.isKnown("мне") && !P.isKnown("потом"), "")
+        check("Ukrainian: and so are split halves (ять)", !P.isKnown("ять"), "")
+        check("Ukrainian: names get a capital (україна -> Україна)", auto("україна") === "Україна", P.suggest("україна"))
+        check("Ukrainian: sentence start offers Я", P.next("", true)[0] === "Я", P.next("", true))
+        check("Ukrainian: swipe (привіт)", swipe("привіт") === "привіт", swipe("привіт"))
+        check("Ukrainian: emoji search (серце)", L.searchEmoji("серце", 3, "uk")[0] === "❤️", L.searchEmoji("серце", 3, "uk"))
 
         // --- the others -----------------------------------------------------------------
         use("es")

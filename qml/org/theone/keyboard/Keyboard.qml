@@ -153,6 +153,12 @@ Rectangle {
     readonly property bool multiLang: languages.length > 1
     property string language: "en"
     onLanguagesChanged: if (languages.indexOf(language) < 0) setLanguage(languages[0])
+    readonly property string apostrophe: G.get(language).apostrophe || "'"
+    property bool pasting: false          // pasted text reaches the app as it is
+    // The language's apostrophe in what reaches the app, and on screen; inside the keyboard it stays '.
+    function forApp(t) {
+        return apostrophe === "'" || pasting ? t : t.replace(/'/g, apostrophe)
+    }
     property var langMenuKey: null        // the key whose hold menu is open (globe, emoji or 123)
     property int langMenuIndex: 0         // 0: Keyboard Settings…, then the languages; -1: none
     // The hold menu, as on iOS: "Keyboard Settings…" on top; the globe's adds the languages.
@@ -474,6 +480,11 @@ Rectangle {
             resetWord()
             return
         }
+        if (apostrophe !== "'") {
+            before = before.split(apostrophe).join("'")
+            if (after)
+                after = after.split(apostrophe).join("'")
+        }
         var run = /\S*$/.exec(before)[0]
         var tok = /[A-Za-z\u00C0-\u024F\u0400-\u04FF']*$/.exec(run)[0].replace(/^'+/, "")
         var glued = tok.length < run.length
@@ -586,7 +597,9 @@ Rectangle {
         lastEditTime = Date.now()
         syncTimer.restart()
         dropSelection()
+        pasting = true
         commit(text, 0, 0)
+        pasting = false
         resetWord()
         prevWord = ""
         recent = text.slice(-4)
@@ -1000,7 +1013,7 @@ Rectangle {
                 // Inter is a little wider than the iOS system font; narrow letters to match.
                 transform: Scale { origin.x: width / 2; xScale: k.type === "char" ? 0.92 : 1 }
                 visible: !kb.trackpad
-                text: k.type === "char" ? (k.label || kb.labelFor(k))
+                text: k.type === "char" ? (k.label || kb.forApp(kb.labelFor(k)))
                     : k.type === "mode" ? k.label
                     : (k.type === "return" && kb.emojiSearch) ? "Done"
                     : (k.type === "return" && kb.actionLabel !== "") ? kb.actionLabel
@@ -1852,7 +1865,7 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideMiddle
                     visible: !parent.chip
-                    text: parent.item && !parent.chip ? (parent.item.quoted ? "\u201C" + parent.item.text + "\u201D" : parent.item.text) : ""
+                    text: parent.item && !parent.chip ? kb.forApp(parent.item.quoted ? "\u201C" + parent.item.text + "\u201D" : parent.item.text) : ""
                     color: parent.lit && kb.barPressed !== index && kb.silica ? kb.barHighlightTextColor
                          : kb.silica && parent.item && parent.item.quoted ? kb.secondaryTextColor
                          : kb.textColor
@@ -2101,7 +2114,7 @@ Rectangle {
         ky: kb.popupKey ? kb.popupKey.y * kb.sy : 0
         kw: kb.popupKey ? (kb.popupKey.w + 2 * kb.grow) * kb.sx : 0
         kh: kb.popupKey ? kb.popupKey.h * kb.sy : 0
-        text: kb.popupKey ? kb.labelFor(kb.popupKey) : ""
+        text: kb.popupKey ? kb.forApp(kb.labelFor(kb.popupKey)) : ""
         color: kb.popupColor
         textColor: kb.silica ? kb.ambienceColor : kb.textColor
         edgeColor: kb.silica ? kb.popupBorderColor : "transparent"

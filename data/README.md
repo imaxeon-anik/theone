@@ -12,6 +12,15 @@ of an accented word ("nao" for "não"). Both come from
 [Wiktionary](https://www.wiktionary.org/) page titles and categories, also
 CC BY-SA 4.0. `scripts/fetch_words.py` downloads and derives these files.
 
+Ukrainian is made by `scripts/build_uk_words.py` instead. Its subtitles also hold
+Russian lines and split words at the apostrophe ("пам'ять" -> "пам" + "ять"), so
+`uk_50k.txt` keeps only the words found in HeliBoard's `main_uk__experimental.combined`
+(from [Helium314/aosp-dictionaries](https://codeberg.org/Helium314/aosp-dictionaries),
+built from the [Leipzig Corpora](https://wortschatz.uni-leipzig.de/en/download/), CC BY 4.0),
+puts the apostrophe words back together, and takes `uk_cased.txt` from that list.
+`uk_russian.txt` lists Russian forms that list still has ("мне", "потом"), checked by
+hand: a word that is also Ukrainian stays.
+
 `en_typos.txt` is the English one. The subtitle counts include real misspellings
 ("helo", "adress"), and a word in the list is never autocorrected, so these are
 left out. It starts from Wikipedia's

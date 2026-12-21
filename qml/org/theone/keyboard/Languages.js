@@ -6,12 +6,16 @@
 //   abc:      the letters key's label on the number and symbol pages (default "ABC")
 //   correctRare: false: a rare word of the list is only corrected for a single slip
 //             (Russian: most forms of a word are rare, so "елка" must not become "пока")
+//   apostrophe: what the ' key and the ' in words are written as (Ukrainian ʼ, as on
+//             the iPhone); inside the keyboard they stay '
+//   evenRow3: shift, the third row's letters and backspace all the same width (Ukrainian's
+//             ten letters, as on the iPhone)
 //   start:    words offered at the start of a sentence; mid: after a word
 // English is built in (Words.js, EmojiNames.js); every other language's word list and
 // emoji names are loaded from lang/<code>.qml the first time it is used.
 // The build scripts have their own table in scripts/languages.py.
 
-var ORDER = ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi", "ru"]
+var ORDER = ["en", "de", "fr", "es", "it", "pt", "nl", "sv", "da", "nb", "fi", "ru", "uk"]
 
 var QWERTY = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
 
@@ -51,7 +55,11 @@ var LANGS = {
     // the others are for other Cyrillic languages, as on the iPhone).
     ru: { name: "Русский", rows: ["йцукенгшщзх", "фывапролджэ", "ячсмитьбю"],
           accents: { "е": "ёӗєђē", "ь": "ъӏҍ" }, abc: "АБВ", correctRare: false,
-          start: ["я", "это", "мы"], mid: ["и", "в", "не"] }
+          start: ["я", "это", "мы"], mid: ["и", "в", "не"] },
+    // Ukrainian: the iPhone's keyboard, ґ on its own key and the apostrophe after є.
+    uk: { name: "Українська", rows: ["йцукенгшщзхї", "фівапролджє'", "ячсмитьбюґ"],
+          abc: "АБВ", correctRare: false, apostrophe: "ʼ", evenRow3: true,
+          start: ["я", "це", "ми"], mid: ["і", "в", "не"] }
 }
 
 function get(code) {

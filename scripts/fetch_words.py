@@ -168,7 +168,7 @@ def german_both(words, titles):
 
 
 english = None
-codes = sys.argv[1:] or [c for c in LANGS if c != "en"]
+codes = [c for c in (sys.argv[1:] or [c for c in LANGS if c != "en"]) if LANGS[c].get("fetch", True)]
 for code in codes:
     lang = LANGS[code]
     raw = fetch(FW % (lang["fw"], lang["fw"]))

@@ -37,7 +37,7 @@ the emoji are Google's Noto Emoji.
   it and return to the letters, as on iOS
 - An iOS-style number pad in number and phone fields (hold `.` for `,` and `-`, hold `+` for `*` `#`)
 - Emoji search: tap **Search Emoji** on the emoji page and type a word ("pizza", "heart")
-- Twelve languages, each with its own keys, suggestions, autocorrect, learned words
+- Thirteen languages, each with its own keys, suggestions, autocorrect, learned words
   and emoji search (see [Languages](#languages)); a globe key (or, in the compact layout, a
   swipe on the space bar) switches between the ones you turn on. With one language, as in
   the pictures above, there is no globe key
@@ -139,8 +139,8 @@ number fields.
 ## Languages
 
 English, Deutsch, Français, Español, Italiano, Português (Brasil), Nederlands, Svenska,
-Dansk, Norsk bokmål, Suomi and Русский. Turn on the ones you write in under **Settings →
-System → theOne keyboard → Languages**, or:
+Dansk, Norsk bokmål, Suomi, Русский and Українська. Turn on the ones you write in under
+**Settings → System → theOne keyboard → Languages**, or:
 
 ```bash
 theone-keyboard languages en,de,fr
@@ -153,7 +153,8 @@ or right on the space bar instead.
 
 Each language has the iPhone's layout for it: QWERTZ with ü, ö and ä for German, AZERTY
 with an apostrophe key for French, ñ for Spanish, å, ä and ö (or æ and ø) for the Nordic
-languages, ЙЦУКЕН with ё on a held е and ъ on a held ь for Russian. Suggestions and
+languages, ЙЦУКЕН with ё on a held е and ъ on a held ь for Russian, і, ї, є, ґ and an
+apostrophe key (ʼ) for Ukrainian. Suggestions and
 autocorrect add missing accents ("tres" → "très", "nao" → "não"), capitalise German nouns
 ("haus" → "Haus"), and leave French and Italian elisions alone ("l'école"). Swipe typing
 uses the language's keys, and emoji search understands its words as well as English ones
@@ -208,13 +209,15 @@ theOne's code is under the MIT License (`LICENSE`). The bundled parts keep their
 Inter font: SIL Open Font License 1.1 (`qml/org/theone/keyboard/fonts/Inter-LICENSE.txt`).
 
 Word lists: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by
-Hermit Dave, built from OpenSubtitles 2018, licensed CC BY-SA 4.0. `data/<code>_50k.txt`
-are the original files. Which words take a capital and which unaccented spellings are
+Hermit Dave, built from OpenSubtitles 2018, licensed CC BY-SA 4.0. Which words take a
+capital and which unaccented spellings are
 typos comes from [Wiktionary](https://www.wiktionary.org/) page titles and categories,
 also CC BY-SA 4.0 (`data/<code>_cased.txt`, `data/<code>_typos.txt`). English misspellings
 (`data/en_typos.txt`) start from Wikipedia's
 [Lists of common misspellings/For machines](https://en.wikipedia.org/wiki/Wikipedia:Lists_of_common_misspellings/For_machines),
-CC BY-SA 4.0. `Words.js` and
+CC BY-SA 4.0. Ukrainian words and capitals are checked against the
+[Leipzig Corpora](https://wortschatz.uni-leipzig.de/en/download/) (via HeliBoard), CC BY 4.0.
+Details in `data/README.md`. `Words.js` and
 `lang/<code>_words.js` are derived from these and carry the same licence.
 
 Emoji pictures: [Noto Emoji](https://github.com/googlefonts/noto-emoji) 3D set by Google,

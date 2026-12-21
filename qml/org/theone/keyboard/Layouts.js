@@ -141,12 +141,21 @@ function keysFor(page, lang, multi, compact, emoji, padStrip) {
             .concat(bottomRow(G.get(lang).abc || "ABC", "letters", multi, compact, emoji))
     } else {
         var rows = G.get(lang).rows
+        var r3 = rows[2].split("")
         keys = letterRow(rows[0].split(""), 0)
             .concat(letterRow(rows[1].split(""), 1))
-            .concat([{ type: "shift", x: SHIFT_X, w: SHIFT_W, row: 2 }])
-            .concat(letterRow(rows[2].split(""), 2))
-            .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
-            .concat(bottomRow("123", "numbers", multi, compact, emoji))
+        if (G.get(lang).evenRow3) {
+            // Shift, the letters and backspace in equal keys, as wide as the rows above.
+            var w = (REF_W - 2 * MARGIN - (r3.length + 1) * GAP) / (r3.length + 2)
+            keys = keys.concat([{ type: "shift", x: MARGIN, w: w, row: 2 }])
+                .concat(charRow(r3, MARGIN + w + GAP, w + GAP, w, 2))
+                .concat([{ type: "backspace", x: MARGIN + (r3.length + 1) * (w + GAP), w: w, row: 2 }])
+        } else {
+            keys = keys.concat([{ type: "shift", x: SHIFT_X, w: SHIFT_W, row: 2 }])
+                .concat(letterRow(r3, 2))
+                .concat([{ type: "backspace", x: BKSP_X, w: BKSP_W, row: 2 }])
+        }
+        keys = keys.concat(bottomRow("123", "numbers", multi, compact, emoji))
     }
     return finish(keys, lang)
 }

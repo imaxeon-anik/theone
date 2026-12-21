@@ -1337,6 +1337,36 @@ Item {
             st.languages = langs
             clearText()
         },
+        // Ukrainian: the apostrophe key writes ʼ, words with it are words, and ʼ already in
+        // the text is read back. In English the same key still writes '.
+        function () {
+            var st = kb.storeLoader.item
+            var langs = st.languages, lang = kb.language
+            st.languages = "en,uk"
+            kb.setLanguage("uk")
+            clearText()
+            "м'ясо".split("").forEach(tapChar)
+            tapType("space")
+            check("Ukrainian: the apostrophe key writes ʼ (Мʼясо)", text() === "Мʼясо ", JSON.stringify(text()))
+            "мясо".split("").forEach(tapChar)
+            tapType("space")
+            check("Ukrainian: autocorrect puts ʼ in (мясо -> мʼясо)", text() === "Мʼясо мʼясо ", JSON.stringify(text()))
+            clearText()
+            MInputMethodQuick.surroundingText = "памʼят"
+            MInputMethodQuick.cursorPosition = 7
+            loader.item.syncContext(true)
+            tapChar("ь")
+            check("Ukrainian: a word with ʼ before the cursor is picked up", kb.word === "пам'ять", kb.word)
+            clearText()
+            kb.pasteText("don't")
+            check("Ukrainian: pasted text keeps its own apostrophe", text() === "don't", JSON.stringify(text()))
+            clearText()
+            kb.setLanguage("en")
+            check("English: the apostrophe is still written '", kb.forApp("don't") === "don't", kb.forApp("don't"))
+            kb.setLanguage(lang)
+            st.languages = langs
+            clearText()
+        },
         // A word typed in capitals is not learned in capitals: "IS" must not turn "is" into "IS".
         function () {
             clearText()

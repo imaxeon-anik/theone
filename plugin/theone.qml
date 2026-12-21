@@ -40,7 +40,7 @@ Item {
                          && MInputMethodQuick.predictionEnabled !== false
             urlField: !MInputMethodQuick.hiddenText && MInputMethodQuick.contentType === Maliit.UrlContentType
 
-            onCommit: MInputMethodQuick.sendCommit(text, replaceStart, replaceLength)
+            onCommit: MInputMethodQuick.sendCommit(forApp(text), replaceStart, replaceLength)
             onBackspace: MInputMethodQuick.sendKey(Qt.Key_Backspace, 0, "\b", Maliit.KeyClick)
             onActionKey: MInputMethodQuick.activateActionKey()
             onCursorStep: MInputMethodQuick.sendKey(direction < 0 ? Qt.Key_Left : Qt.Key_Right,
