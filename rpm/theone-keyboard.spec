@@ -1,6 +1,6 @@
 Name: theone-keyboard
-Version: 1.0.0
-Release: 2
+Version: 1.0.1
+Release: 1
 Summary: theOne, an iOS-style on-screen keyboard for Sailfish OS
 License: MIT and OFL and CC-BY-SA and ASL 2.0 and Unicode
 URL: https://github.com/imaxeon-anik/theone
