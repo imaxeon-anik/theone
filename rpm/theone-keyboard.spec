@@ -1,5 +1,5 @@
 Name: theone-keyboard
-Version: 1.0.1
+Version: 1.1.0
 Release: 1
 Summary: theOne, an iOS-style on-screen keyboard for Sailfish OS
 License: MIT and OFL and CC-BY-SA and ASL 2.0 and Unicode
@@ -20,9 +20,9 @@ theOne is a Maliit keyboard plugin for Sailfish OS with a dark, iOS-style look:
 solid rounded keys, a magnified letter balloon while typing, iOS-style shift and
 caps lock, double-space for a full stop, long-press accents, space-bar cursor
 moving, word suggestions and autocorrect that learn your words, and number,
-symbol and emoji pages with emoji search. Eleven languages: English, German,
-French, Spanish, Italian, Portuguese (Brazil), Dutch, Swedish, Danish, Norwegian
-and Finnish, each with its own keys (QWERTZ, AZERTY and so on), suggestions and
+symbol and emoji pages with emoji search. Thirteen languages: English, German,
+French, Spanish, Italian, Portuguese (Brazil), Dutch, Swedish, Danish, Norwegian,
+Finnish, Russian and Ukrainian, each with its own keys (QWERTZ, AZERTY, ЙЦУКЕН and so on), suggestions and
 emoji search; a globe key switches between the ones you turn on. Optional swipe
 typing. Optional Sailfish style: see-through glass keys in your ambience's colours
 and font. No haptics, no voice input.
