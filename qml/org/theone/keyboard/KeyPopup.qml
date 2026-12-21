@@ -47,20 +47,23 @@ Item {
             var T = popup.headTop, B = popup.ky + popup.kh
             var l = popup.kx, rr = popup.kx + popup.kw
             var n1 = popup.neckTop, n2 = popup.neckBottom
+            // Rounded corners as quarter-circle curves, not arcTo: Qt 5.6's arcTo draws an
+            // extra straight line to the corner point, which shows on the Sailfish outline.
+            var c = r * 0.4477          // r * (1 - 0.5523): a Bezier quarter circle
             ctx.fillStyle = popup.color
             ctx.beginPath()
             ctx.moveTo(l + r, B)
-            ctx.arcTo(l, B, l, B - r, r)
+            ctx.bezierCurveTo(l + c, B, l, B - c, l, B - r)
             ctx.lineTo(l, n2)
             ctx.bezierCurveTo(l, (n1 + n2) / 2, L, (n1 + n2) / 2, L, n1)
             ctx.lineTo(L, T + r)
-            ctx.arcTo(L, T, L + r, T, r)
+            ctx.bezierCurveTo(L, T + c, L + c, T, L + r, T)
             ctx.lineTo(R - r, T)
-            ctx.arcTo(R, T, R, T + r, r)
+            ctx.bezierCurveTo(R - c, T, R, T + c, R, T + r)
             ctx.lineTo(R, n1)
             ctx.bezierCurveTo(R, (n1 + n2) / 2, rr, (n1 + n2) / 2, rr, n2)
             ctx.lineTo(rr, B - r)
-            ctx.arcTo(rr, B, rr - r, B, r)
+            ctx.bezierCurveTo(rr, B - c, rr - c, B, rr - r, B)
             ctx.closePath()
             ctx.fill()
             if (popup.edgeColor.a > 0) {
