@@ -250,7 +250,7 @@ Page {
                     { title: "Appearance", icon: "image://theme/icon-m-ambience", target: appearancePage },
                     { title: "Typing", icon: "image://theme/icon-m-keyboard", target: typingPage },
                     { title: "Clipboard", icon: "image://theme/icon-m-clipboard", target: clipboardPage },
-                    { title: "Languages & downloads", icon: "image://theme/icon-m-global", target: languagesPage },
+                    { title: "Languages & downloads", icon: "image://theme/icon-m-region", target: languagesPage },
                     { title: "Suggestions", icon: "image://theme/icon-m-favorite", target: suggestionsPage },
                     { title: "About", icon: "image://theme/icon-m-about", target: aboutPage }
                 ]
@@ -263,6 +263,10 @@ Page {
                     HighlightImage {
                         id: navIcon
                         x: Theme.horizontalPageMargin
+                        // A fixed slot, so a row lines up with the others even if its icon is missing.
+                        width: Theme.iconSizeMedium
+                        height: Theme.iconSizeMedium
+                        fillMode: Image.PreserveAspectFit
                         anchors.verticalCenter: parent.verticalCenter
                         source: modelData.icon
                         highlighted: navItem.highlighted
