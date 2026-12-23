@@ -171,7 +171,6 @@ Rectangle {
     property string voiceState: ""         // "" | starting | listening | stopping
     property string voiceNote: ""          // the bar's line while dictating, or why it stopped
     property bool voiceDot: false          // the last phrase typed ends in a full stop the next may continue
-    signal voiceStart(string lang)
     signal voiceStop()
 
     // The mic key: start, or stop (the phrase being spoken still comes).
@@ -191,7 +190,6 @@ Rectangle {
         voiceState = "starting"
         voiceNote = "Starting\u2026"
         voiceNoteTimer.stop()
-        voiceStart(language)
     }
     function stopVoice() {
         if (voiceState === "" || voiceState === "stopping")

@@ -47,6 +47,7 @@ const int kStartSilence = 50;               // 5 s to start speaking
 const int kStopSilence = 30;                // then 3 s without speech ends dictation
 const int kJoinGap = 10;                    // a phrase after less than 1 s of quiet continues the last one
 const int kIdleExit = 60 * 1000;
+const int kStallTimeout = 30 * 1000;       // a download that sends nothing for this long fails
 
 #ifdef THEONE_VOICE_MODELS_URL
 const char *const kBaseUrl = THEONE_VOICE_MODELS_URL;  // test builds only
@@ -303,6 +304,7 @@ struct Fetch {
     QNetworkReply *reply = nullptr;
     QFile file;
     QCryptographicHash hash;
+    QTimer stall;                          // Qt 5.6 has no transfer timeout of its own
     qint64 received = 0;
     int percent = -1;
     QString error;
@@ -365,6 +367,13 @@ public:
         fetches_.insert(lang, f);
         connect(f->reply, &QNetworkReply::readyRead, this, [this, lang]() { receive(lang); });
         connect(f->reply, &QNetworkReply::finished, this, [this, lang]() { received(lang); });
+        f->stall.setSingleShot(true);
+        f->stall.setInterval(kStallTimeout);
+        connect(&f->stall, &QTimer::timeout, this, [f]() {
+            f->error = QStringLiteral("no data for 30 s");
+            QMetaObject::invokeMethod(f->reply, "abort", Qt::QueuedConnection);   // abort deletes f and this timer
+        });
+        f->stall.start();
         emit ModelChanged(lang, state(lang));
     }
 
@@ -445,6 +454,7 @@ private:
     void receive(const QString &lang) {
         Fetch *f = fetches_.value(lang);
         const qint64 total = findModel(lang)->size;
+        f->stall.start();
         const QByteArray data = f->reply->readAll();
         f->received += data.size();
         if (f->received > total)
@@ -475,6 +485,7 @@ private:
         }
         QNetworkReply *reply = f->reply;
         f->reply = nullptr;
+        f->stall.stop();
         reply->deleteLater();
         f->file.close();
         QString error = f->error;

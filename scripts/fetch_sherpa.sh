@@ -7,6 +7,7 @@ VERSION=v2.0.4
 LIBS=sherpa-onnx-$VERSION-linux-aarch64-shared-cpu-lib
 LIBS_SHA=1d2aa0aa974438cca101bb7cbf54995bf305ac0f6992d058f2b3fe29b5c2008c
 HEADER_SHA=584fab7e0a2e5efc2655fcf181f5949bf2fb506fbec0994c042cdf57b3ed277b
+LICENSE_SHA=cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
 
 cd "$(dirname "$0")/../voice"
 rm -rf sherpa-onnx
@@ -28,4 +29,5 @@ curl -sfL -o include/sherpa-onnx/c-api/c-api.h \
 check include/sherpa-onnx/c-api/c-api.h $HEADER_SHA
 
 curl -sfL -o LICENSE https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/$VERSION/LICENSE
+check LICENSE $LICENSE_SHA
 echo "sherpa-onnx $VERSION ready in voice/sherpa-onnx"
