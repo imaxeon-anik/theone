@@ -1,6 +1,6 @@
 Name: theone-keyboard
-Version: 1.1.0
-Release: 2
+Version: 1.1.1
+Release: 1
 Summary: theOne, an iOS-style on-screen keyboard for Sailfish OS
 License: MIT and OFL and CC-BY-SA and ASL 2.0 and Unicode
 URL: https://github.com/imaxeon-anik/theone
@@ -25,7 +25,7 @@ French, Spanish, Italian, Portuguese (Brazil), Dutch, Swedish, Danish, Norwegian
 Finnish, Russian and Ukrainian, each with its own keys (QWERTZ, AZERTY, ЙЦУКЕН and so on), suggestions and
 emoji search; a globe key switches between the ones you turn on. Optional swipe
 typing. Optional Sailfish style: see-through glass keys in your ambience's colours
-and font. No haptics, no voice input.
+and font. Optional key vibration. No voice input.
 Turn it on or off and pick the style in Settings -> System -> theOne keyboard,
 or with `theone-keyboard on|off` (as your normal user). Includes the Inter font
 (SIL Open Font License 1.1), word lists from FrequencyWords and Wiktionary

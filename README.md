@@ -57,7 +57,7 @@ the emoji are Google's Noto Emoji.
 Tested on a Sony Xperia 10 V running Sailfish OS 5, plus the desktop preview and a
 fake-Maliit test harness.
 
-![The settings page: style, background, key size, compact layout, emoji key, languages, swipe typing, key vibration, Auto-Correction, custom keys and learned words](docs/settings.png)
+![The settings page: Use theOne keyboard, then Appearance, Typing, Clipboard, Languages & downloads, Suggestions and About, each with its current settings](docs/settings.png)
 
 ![Emoji page with colour emoji, and an emoji search for "heart"](docs/emoji.png)
 
@@ -140,7 +140,7 @@ number fields.
 
 English, Deutsch, Français, Español, Italiano, Português (Brasil), Nederlands, Svenska,
 Dansk, Norsk bokmål, Suomi, Русский and Українська. Turn on the ones you write in under
-**Settings → System → theOne keyboard → Languages**, or:
+**Settings → System → theOne keyboard → Languages & downloads**, or:
 
 ```bash
 theone-keyboard languages en,de,fr

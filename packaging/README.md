@@ -37,9 +37,9 @@ The menu names below may differ a little on the site.
 > - Double space types a full stop
 > - Long-press a letter for accents; drag the space bar to move the cursor
 > - Suggestions and autocorrect that learn your words; backspace undoes a correction
-> - Eleven languages with their own keys and words: English, German, French, Spanish,
->   Italian, Portuguese (Brazil), Dutch, Swedish, Danish, Norwegian and Finnish; a globe
->   key switches between the ones you turn on
+> - Thirteen languages with their own keys and words: English, German, French, Spanish,
+>   Italian, Portuguese (Brazil), Dutch, Swedish, Danish, Norwegian, Finnish, Russian and
+>   Ukrainian; a globe key switches between the ones you turn on
 > - Optional swipe typing: slide across the letters to write a word
 > - Number, symbol and colour emoji pages, with emoji search
 > - Two styles: theOne Classic, or a see-through Sailfish style that follows your ambience
@@ -48,7 +48,7 @@ The menu names below may differ a little on the site.
 > After installing, turn it on in Settings → System → theOne keyboard. Turning it off,
 > or uninstalling, gives you the Sailfish keyboard back.
 >
-> No haptics, no voice input. Tested on a Sony Xperia 10 V with Sailfish OS 5.
+> Optional key vibration. No voice input. Tested on a Sony Xperia 10 V with Sailfish OS 5.
 >
 > theOne is an independent project, not affiliated with or endorsed by Apple.
 
