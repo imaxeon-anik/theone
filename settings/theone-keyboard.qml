@@ -155,7 +155,8 @@ Page {
     }
 
     ConfigurationValue {
-        id: background
+        // Not "background": on the sub-pages Silica's Page.background would hide that name.
+        id: backgroundLevel
         key: "/apps/theone-keyboard/background"
         defaultValue: -1
     }
@@ -345,10 +346,10 @@ Page {
                         maximumValue: 100
                         stepSize: 5
                         // Unset: where the designed default sits (82%, or 72% in light ambiences).
-                        value: Number(background.value) >= 0 ? Number(background.value)
+                        value: Number(backgroundLevel.value) >= 0 ? Number(backgroundLevel.value)
                              : (Theme.colorScheme === Theme.DarkOnLight ? 30 : 55)
                         valueText: value === 0 ? "See-through" : value === 100 ? "Solid" : Math.round(value) + "%"
-                        onDownChanged: if (!down) background.value = Math.round(value)
+                        onDownChanged: if (!down) backgroundLevel.value = Math.round(value)
                     }
 
                     ComboBox {
