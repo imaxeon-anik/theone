@@ -866,6 +866,10 @@ Rectangle {
         lastEditTime = Date.now()
         syncTimer.restart()
         lastCorrection = null
+        // A letter tapped right after a swipe starts the next word ("to" + a -> "to a"), as one-letter
+        // words like "a" and "I" are tapped, not swiped.
+        if (swiped && word === swiped.text && !brokenWord && isLetter(t))
+            endWord(" ")
         // Punctuation finishes a swiped word (endWord); anything else makes it the user's own.
         if (swiped && !/^[.,!?;:)"]$/.test(t))
             swiped = null

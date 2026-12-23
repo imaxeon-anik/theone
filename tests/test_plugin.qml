@@ -346,6 +346,16 @@ Item {
             tapBar(1)
             check("tapping another guess replaces the swiped word", text() === "Hello there " + alt + " ",
                   JSON.stringify(text()))
+            // One-letter words are tapped between swipes: each starts a word of its own.
+            clearText()
+            swipe("may")
+            tapChar("i")
+            swipe("get")
+            swipe("to")
+            tapChar("a")
+            swipe("team")
+            check("a letter tapped after a swipe is a word of its own (\"I\", \"a\")",
+                  text() === "May I get to a team", JSON.stringify(text()))
             // A short slide to the next key is still a correction, not a swipe.
             var q = keyFor(function (k) { return k.ch === "q" }), w = keyFor(function (k) { return k.ch === "w" })
             press(q, 4)
