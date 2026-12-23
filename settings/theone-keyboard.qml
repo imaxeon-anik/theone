@@ -4,9 +4,13 @@ import Sailfish.Silica 1.0
 import Nemo.Configuration 1.0
 import Nemo.DBus 2.0
 
-// Settings -> System -> theOne keyboard
+// Settings -> System -> theOne keyboard: the on/off switch and a row per sub-page
+// (Appearance, Typing, Clipboard, Languages & downloads, Suggestions, About).
 Page {
     id: page
+
+    // Filled in when the package is built.
+    readonly property string version: "@VERSION@"
 
     property bool active: false
     property bool switching: false
@@ -201,7 +205,20 @@ Page {
         }
     }
 
-    RemorsePopup { id: remorse }
+    readonly property string styleName: String(ambience.value) === "silica" ? "Sailfish" : "theOne Classic"
+    readonly property string keySizeName: wideKeys.value !== true ? "Standard" : tallKeys.value === true ? "Wide + Tall" : "Wide"
+    readonly property string learnedText: learnedCount === 0 ? "No words remembered yet"
+                                        : learnedCount === 1 ? "1 word remembered"
+                                        : learnedCount + " words remembered"
+    // The grey line under each row of the main page, in row order.
+    readonly property var summaries: [
+        [styleName, keySizeName].concat(compact.value === true ? ["Compact"] : []).join(" · "),
+        "Swipe " + (swipe.value === true ? "on" : "off") + " · Auto-Correction " + (autoCorrect.value !== false ? "on" : "off"),
+        Number(clipHistory.value) > 1 ? Math.min(5, Number(clipHistory.value)) + " items" : "Off",
+        enabledLanguages.map(function (c) { return languageNames[c] }).join(", "),
+        learnedText,
+        "Version " + version
+    ]
 
     SilicaFlickable {
         anchors.fill: parent
@@ -211,11 +228,7 @@ Page {
             id: column
             width: parent.width
 
-            PageHeader {
-                title: "theOne keyboard"
-                // @VERSION@ is filled in when the package is built.
-                description: "Version @VERSION@"
-            }
+            PageHeader { title: "theOne keyboard" }
 
             TextSwitch {
                 text: "Use theOne keyboard"
@@ -228,213 +241,457 @@ Page {
                 onClicked: if (!page.switching) page.setActive(!page.active)
             }
 
-            SectionHeader { text: "Look" }
+            Item { width: 1; height: Theme.paddingMedium }
 
-            ComboBox {
-                id: modeBox
-                label: "Style"
-                currentIndex: Math.max(0, page.modes.indexOf(String(ambience.value)))
-                description: [
-                    "Dark rounded keys on a solid background.",
-                    "See-through keys in your ambience's colours."
-                ][currentIndex]
-                menu: ContextMenu {
-                    MenuItem { text: "theOne Classic"; onClicked: ambience.value = "off" }
-                    MenuItem { text: "Sailfish"; onClicked: ambience.value = "silica" }
-                }
-            }
-
-            TextSwitch {
-                visible: String(ambience.value) === "silica"
-                text: "Sailfish font"
-                description: checked ? "Letters use Sailfish's own font."
-                                     : "Letters keep theOne's own font (Inter)."
-                automaticCheck: false
-                checked: themeFont.value !== false
-                onClicked: themeFont.value = !checked
-            }
-
-            Slider {
-                visible: String(ambience.value) === "silica"
-                width: parent.width
-                label: "Background"
-                minimumValue: 0
-                maximumValue: 100
-                stepSize: 5
-                // Unset: where the designed default sits (82%, or 72% in light ambiences).
-                value: Number(background.value) >= 0 ? Number(background.value)
-                     : (Theme.colorScheme === Theme.DarkOnLight ? 30 : 55)
-                valueText: value === 0 ? "See-through" : value === 100 ? "Solid" : Math.round(value) + "%"
-                onDownChanged: if (!down) background.value = Math.round(value)
-            }
-
-            ComboBox {
-                label: "Key size"
-                currentIndex: wideKeys.value !== true ? 0 : tallKeys.value === true ? 2 : 1
-                description: currentIndex === 2 ? "Bigger keys and a slightly taller keyboard."
-                           : currentIndex === 1 ? "Bigger keys, narrower gaps."
-                           : "Keys and gaps as designed."
-                menu: ContextMenu {
-                    MenuItem { text: "Standard"; onClicked: { wideKeys.value = false; tallKeys.value = false } }
-                    MenuItem { text: "Wide"; onClicked: { wideKeys.value = true; tallKeys.value = false } }
-                    MenuItem { text: "Wide + Tall"; onClicked: { wideKeys.value = true; tallKeys.value = true } }
-                }
-            }
-
-            TextSwitch {
-                text: "Compact layout"
-                description: checked
-                             ? (page.enabledLanguages.length > 1
-                                ? "Shorter keyboard. Swipe on the space bar to switch language."
-                                : "Shorter keyboard.")
-                             : "A strip below the keys, as on iOS."
-                automaticCheck: false
-                checked: compact.value === true
-                onClicked: compact.value = !checked
-            }
-
-            TextSwitch {
-                text: "Emoji key"
-                automaticCheck: false
-                checked: emojiKey.value !== false
-                onClicked: emojiKey.value = !checked
-            }
-
-            SectionHeader { text: "Typing" }
-
-            TextSwitch {
-                text: "Swipe typing"
-                description: checked
-                             ? "Slide across the letters to write a word. Backspace right after removes it."
-                             : "Tap keys only."
-                automaticCheck: false
-                checked: swipe.value === true
-                onClicked: swipe.value = !checked
-            }
-
-            TextSwitch {
-                text: "Key vibration"
-                description: checked
-                             ? "Follows the phone's touch-vibration setting."
-                             : "The keyboard never vibrates."
-                automaticCheck: false
-                checked: keyVibration.value !== false
-                onClicked: keyVibration.value = !checked
-            }
-
-            TextSwitch {
-                text: "Auto-Correction"
-                description: checked
-                             ? "Fixes typos when you type a space or punctuation."
-                             : "Never changes your words. Suggestions still show."
-                automaticCheck: false
-                checked: autoCorrect.value !== false
-                onClicked: autoCorrect.value = !checked
-            }
-
-            TextSwitch {
-                text: "Custom keys"
-                description: "A row of your own keys instead of the suggestion bar. Suggestions are not shown; autocorrect still works if Auto-Correction is on."
-                automaticCheck: false
-                checked: customKeys.value === true
-                onClicked: customKeys.value = !checked
-            }
-
-            TextField {
-                id: customKeysField
-                visible: customKeys.value === true
-                width: parent.width
-                label: "Keys"
-                placeholderText: ",.?!'-"
-                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                Component.onCompleted: text = String(customKeysChars.value)
-                onTextChanged: customKeysChars.value = text
-                EnterKey.iconSource: "image://theme/icon-m-enter-close"
-                EnterKey.onClicked: focus = false
-            }
-
-            Label {
-                visible: customKeys.value === true
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: Theme.secondaryHighlightColor
-                font.pixelSize: Theme.fontSizeExtraSmall
-                text: "Up to 6 single characters, like , . ? !. Empty uses the default keys. Special keys (Tab, arrows) are not supported yet."
-            }
-
-            Slider {
-                width: parent.width
-                label: "Clipboard history"
-                minimumValue: 1
-                maximumValue: 5
-                stepSize: 1
-                value: Math.max(1, Math.min(5, Number(clipHistory.value) || 1))
-                valueText: value <= 1 ? "Off" : Math.round(value) + " items"
-                onDownChanged: if (!down) clipHistory.value = Math.round(value)
-            }
-
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: Theme.secondaryHighlightColor
-                font.pixelSize: Theme.fontSizeExtraSmall
-                text: "Hold the Paste chip for earlier copies. Swipe it to paste and delete a copy (passwords). "
-                      + "Kept in memory only, never shown in password fields. A copy another app clears leaves it too. "
-                      + "Of copies made while the keyboard is closed, only the latest is kept."
-            }
-
-            SectionHeader { text: "Languages" }
-
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: Theme.highlightColor
-                font.pixelSize: Theme.fontSizeSmall
-                text: page.enabledLanguages.length > 1 && compact.value === true
-                      ? "Swipe on the space bar to switch language."
-                      : page.enabledLanguages.length > 1
-                      ? "Tap the globe to switch language, or hold it to pick one."
-                      : "Turn on more than one to switch between them."
-            }
-
+            // The rows stay put; only their summaries follow the settings (a model that changed
+            // with them would rebuild every row, even mid-tap).
             Repeater {
-                model: page.languageCodes
-                delegate: TextSwitch {
-                    text: page.languageNames[modelData]
-                    automaticCheck: false
-                    checked: page.enabledLanguages.indexOf(modelData) >= 0
-                    // The last language that is on can't be turned off.
-                    enabled: !checked || page.enabledLanguages.length > 1
-                    onClicked: page.toggleLanguage(modelData)
+                model: [
+                    { title: "Appearance", icon: "image://theme/icon-m-ambience", target: appearancePage },
+                    { title: "Typing", icon: "image://theme/icon-m-keyboard", target: typingPage },
+                    { title: "Clipboard", icon: "image://theme/icon-m-clipboard", target: clipboardPage },
+                    { title: "Languages & downloads", icon: "image://theme/icon-m-global", target: languagesPage },
+                    { title: "Suggestions", icon: "image://theme/icon-m-favorite", target: suggestionsPage },
+                    { title: "About", icon: "image://theme/icon-m-about", target: aboutPage }
+                ]
+                delegate: BackgroundItem {
+                    id: navItem
+                    width: column.width
+                    height: Math.max(Theme.itemSizeMedium, navText.height + 2 * Theme.paddingMedium)
+                    onClicked: pageStack.animatorPush(modelData.target)
+
+                    HighlightImage {
+                        id: navIcon
+                        x: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: modelData.icon
+                        highlighted: navItem.highlighted
+                    }
+                    Column {
+                        id: navText
+                        anchors {
+                            left: navIcon.right
+                            leftMargin: Theme.paddingLarge
+                            right: parent.right
+                            rightMargin: Theme.horizontalPageMargin
+                            verticalCenter: parent.verticalCenter
+                        }
+                        Label {
+                            width: parent.width
+                            text: modelData.title
+                            truncationMode: TruncationMode.Fade
+                            color: navItem.highlighted ? Theme.highlightColor : Theme.primaryColor
+                        }
+                        Label {
+                            width: parent.width
+                            text: page.summaries[index]
+                            truncationMode: TruncationMode.Fade
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            color: navItem.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
+                        }
+                    }
                 }
-            }
-
-            SectionHeader { text: "Suggestions" }
-
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * x
-                wrapMode: Text.Wrap
-                color: Theme.highlightColor
-                font.pixelSize: Theme.fontSizeSmall
-                text: page.learnedCount === 0
-                      ? "No words remembered yet."
-                      : (page.learnedCount === 1 ? "1 word" : page.learnedCount + " words") + " remembered for suggestions."
-            }
-
-            Item { width: 1; height: Theme.paddingLarge }
-
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "Forget remembered words"
-                enabled: page.learnedCount > 0
-                onClicked: remorse.execute("Forgetting remembered words", function() { page.forgetLearned() })
             }
         }
 
         VerticalScrollDecorator {}
+    }
+
+    Component {
+        id: appearancePage
+        Page {
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: appearanceColumn.height + Theme.paddingLarge
+
+                Column {
+                    id: appearanceColumn
+                    width: parent.width
+
+                    PageHeader { title: "Appearance" }
+
+                    ComboBox {
+                        label: "Style"
+                        currentIndex: Math.max(0, page.modes.indexOf(String(ambience.value)))
+                        description: [
+                            "Dark rounded keys on a solid background.",
+                            "See-through keys in your ambience's colours."
+                        ][currentIndex]
+                        menu: ContextMenu {
+                            MenuItem { text: "theOne Classic"; onClicked: ambience.value = "off" }
+                            MenuItem { text: "Sailfish"; onClicked: ambience.value = "silica" }
+                        }
+                    }
+
+                    TextSwitch {
+                        visible: String(ambience.value) === "silica"
+                        text: "Sailfish font"
+                        description: checked ? "Letters use Sailfish's own font."
+                                             : "Letters keep theOne's own font (Inter)."
+                        automaticCheck: false
+                        checked: themeFont.value !== false
+                        onClicked: themeFont.value = !checked
+                    }
+
+                    Slider {
+                        visible: String(ambience.value) === "silica"
+                        width: parent.width
+                        label: "Background"
+                        minimumValue: 0
+                        maximumValue: 100
+                        stepSize: 5
+                        // Unset: where the designed default sits (82%, or 72% in light ambiences).
+                        value: Number(background.value) >= 0 ? Number(background.value)
+                             : (Theme.colorScheme === Theme.DarkOnLight ? 30 : 55)
+                        valueText: value === 0 ? "See-through" : value === 100 ? "Solid" : Math.round(value) + "%"
+                        onDownChanged: if (!down) background.value = Math.round(value)
+                    }
+
+                    ComboBox {
+                        label: "Key size"
+                        currentIndex: wideKeys.value !== true ? 0 : tallKeys.value === true ? 2 : 1
+                        description: currentIndex === 2 ? "Bigger keys and a slightly taller keyboard."
+                                   : currentIndex === 1 ? "Bigger keys, narrower gaps."
+                                   : "Keys and gaps as designed."
+                        menu: ContextMenu {
+                            MenuItem { text: "Standard"; onClicked: { wideKeys.value = false; tallKeys.value = false } }
+                            MenuItem { text: "Wide"; onClicked: { wideKeys.value = true; tallKeys.value = false } }
+                            MenuItem { text: "Wide + Tall"; onClicked: { wideKeys.value = true; tallKeys.value = true } }
+                        }
+                    }
+
+                    TextSwitch {
+                        text: "Compact layout"
+                        description: checked
+                                     ? (page.enabledLanguages.length > 1
+                                        ? "Shorter keyboard. Swipe on the space bar to switch language."
+                                        : "Shorter keyboard.")
+                                     : "A strip below the keys, as on iOS."
+                        automaticCheck: false
+                        checked: compact.value === true
+                        onClicked: compact.value = !checked
+                    }
+
+                    TextSwitch {
+                        text: "Emoji key"
+                        automaticCheck: false
+                        checked: emojiKey.value !== false
+                        onClicked: emojiKey.value = !checked
+                    }
+                }
+
+                VerticalScrollDecorator {}
+            }
+        }
+    }
+
+    Component {
+        id: typingPage
+        Page {
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: typingColumn.height + Theme.paddingLarge
+
+                Column {
+                    id: typingColumn
+                    width: parent.width
+
+                    PageHeader { title: "Typing" }
+
+                    TextSwitch {
+                        text: "Swipe typing"
+                        description: checked
+                                     ? "Slide across the letters to write a word. Backspace right after removes it."
+                                     : "Tap keys only."
+                        automaticCheck: false
+                        checked: swipe.value === true
+                        onClicked: swipe.value = !checked
+                    }
+
+                    TextSwitch {
+                        text: "Key vibration"
+                        description: checked
+                                     ? "Follows the phone's touch-vibration setting."
+                                     : "The keyboard never vibrates."
+                        automaticCheck: false
+                        checked: keyVibration.value !== false
+                        onClicked: keyVibration.value = !checked
+                    }
+
+                    TextSwitch {
+                        text: "Auto-Correction"
+                        description: checked
+                                     ? "Fixes typos when you type a space or punctuation."
+                                     : "Never changes your words. Suggestions still show."
+                        automaticCheck: false
+                        checked: autoCorrect.value !== false
+                        onClicked: autoCorrect.value = !checked
+                    }
+
+                    TextSwitch {
+                        text: "Custom keys"
+                        description: "A row of your own keys instead of the suggestion bar. Suggestions are not shown; autocorrect still works if Auto-Correction is on."
+                        automaticCheck: false
+                        checked: customKeys.value === true
+                        onClicked: customKeys.value = !checked
+                    }
+
+                    TextField {
+                        id: customKeysField
+                        visible: customKeys.value === true
+                        width: parent.width
+                        label: "Keys"
+                        placeholderText: ",.?!'-"
+                        inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                        Component.onCompleted: text = String(customKeysChars.value)
+                        onTextChanged: customKeysChars.value = text
+                        EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                        EnterKey.onClicked: focus = false
+                    }
+
+                    Label {
+                        visible: customKeys.value === true
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        color: Theme.secondaryHighlightColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: "Up to 6 single characters, like , . ? !. Empty uses the default keys. Special keys (Tab, arrows) are not supported yet."
+                    }
+                }
+
+                VerticalScrollDecorator {}
+            }
+        }
+    }
+
+    Component {
+        id: clipboardPage
+        Page {
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: clipboardColumn.height + Theme.paddingLarge
+
+                Column {
+                    id: clipboardColumn
+                    width: parent.width
+
+                    PageHeader { title: "Clipboard" }
+
+                    Slider {
+                        width: parent.width
+                        label: "Clipboard history"
+                        minimumValue: 1
+                        maximumValue: 5
+                        stepSize: 1
+                        value: Math.max(1, Math.min(5, Number(clipHistory.value) || 1))
+                        valueText: value <= 1 ? "Off" : Math.round(value) + " items"
+                        onDownChanged: if (!down) clipHistory.value = Math.round(value)
+                    }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        color: Theme.secondaryHighlightColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: "Hold the Paste chip for earlier copies. Swipe it to paste and delete a copy (passwords). "
+                              + "Kept in memory only, never shown in password fields. A copy another app clears leaves it too. "
+                              + "Of copies made while the keyboard is closed, only the latest is kept."
+                    }
+                }
+
+                VerticalScrollDecorator {}
+            }
+        }
+    }
+
+    Component {
+        id: languagesPage
+        Page {
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: languagesColumn.height + Theme.paddingLarge
+
+                Column {
+                    id: languagesColumn
+                    width: parent.width
+
+                    PageHeader { title: "Languages & downloads" }
+
+                    SectionHeader { text: "Languages" }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeSmall
+                        text: page.enabledLanguages.length > 1 && compact.value === true
+                              ? "Swipe on the space bar to switch language."
+                              : page.enabledLanguages.length > 1
+                              ? "Tap the globe to switch language, or hold it to pick one."
+                              : "Turn on more than one to switch between them."
+                    }
+
+                    Repeater {
+                        model: page.languageCodes
+                        delegate: TextSwitch {
+                            text: page.languageNames[modelData]
+                            automaticCheck: false
+                            checked: page.enabledLanguages.indexOf(modelData) >= 0
+                            // The last language that is on can't be turned off.
+                            enabled: !checked || page.enabledLanguages.length > 1
+                            onClicked: page.toggleLanguage(modelData)
+                        }
+                    }
+                }
+
+                VerticalScrollDecorator {}
+            }
+        }
+    }
+
+    Component {
+        id: suggestionsPage
+        Page {
+            RemorsePopup { id: remorse }
+
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: suggestionsColumn.height + Theme.paddingLarge
+
+                Column {
+                    id: suggestionsColumn
+                    width: parent.width
+
+                    PageHeader { title: "Suggestions" }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeSmall
+                        text: page.learnedCount === 0 ? "No words remembered yet."
+                                                      : page.learnedText + " for suggestions."
+                    }
+
+                    Item { width: 1; height: Theme.paddingLarge }
+
+                    Button {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: "Forget remembered words"
+                        enabled: page.learnedCount > 0
+                        onClicked: remorse.execute("Forgetting remembered words", function() { page.forgetLearned() })
+                    }
+                }
+
+                VerticalScrollDecorator {}
+            }
+        }
+    }
+
+    Component {
+        id: aboutPage
+        Page {
+            SilicaFlickable {
+                anchors.fill: parent
+                contentHeight: aboutColumn.height + Theme.paddingLarge
+
+                Column {
+                    id: aboutColumn
+                    width: parent.width
+                    spacing: Theme.paddingMedium
+
+                    PageHeader { title: "About" }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeExtraLarge
+                        font.family: Theme.fontFamilyHeading
+                        text: "theOne keyboard"
+                    }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        horizontalAlignment: Text.AlignHCenter
+                        color: Theme.secondaryHighlightColor
+                        font.pixelSize: Theme.fontSizeSmall
+                        text: "Version " + page.version
+                    }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        color: Theme.highlightColor
+                        font.pixelSize: Theme.fontSizeSmall
+                        text: "An iOS-style on-screen keyboard for Sailfish OS, with word suggestions, "
+                              + "Auto-Correction, swipe typing, emoji search and clipboard history in "
+                              + page.languageCodes.length + " languages. Choose its own dark look or a "
+                              + "Sailfish style that follows your ambience."
+                    }
+
+                    SectionHeader { text: "Creator" }
+
+                    Repeater {
+                        model: [
+                            { title: "imaxeon-anik", url: "https://github.com/imaxeon-anik" },
+                            { section: "Source code", title: "imaxeon-anik/theone", url: "https://github.com/imaxeon-anik/theone" }
+                        ]
+                        delegate: Column {
+                            width: aboutColumn.width
+
+                            SectionHeader {
+                                visible: modelData.section !== undefined
+                                text: modelData.section || ""
+                            }
+
+                            BackgroundItem {
+                                id: linkItem
+                                width: parent.width
+                                height: Theme.itemSizeMedium
+                                onClicked: Qt.openUrlExternally(modelData.url)
+
+                                Column {
+                                    x: Theme.horizontalPageMargin
+                                    width: parent.width - 2 * x
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    Label {
+                                        width: parent.width
+                                        text: modelData.title
+                                        truncationMode: TruncationMode.Fade
+                                        color: linkItem.highlighted ? Theme.highlightColor : Theme.primaryColor
+                                    }
+                                    Label {
+                                        width: parent.width
+                                        text: modelData.url.replace("https://", "")
+                                        truncationMode: TruncationMode.Fade
+                                        font.pixelSize: Theme.fontSizeExtraSmall
+                                        color: linkItem.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width - 2 * x
+                        wrapMode: Text.Wrap
+                        color: Theme.secondaryHighlightColor
+                        font.pixelSize: Theme.fontSizeExtraSmall
+                        text: "Open source under the MIT licence. An independent project, not affiliated with Apple."
+                    }
+                }
+
+                VerticalScrollDecorator {}
+            }
+        }
     }
 }

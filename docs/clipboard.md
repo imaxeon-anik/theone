@@ -42,7 +42,7 @@ The chip shows the start of the copy as a preview, except in password fields.
 
 ## Clipboard history
 
-Settings → System → theOne keyboard → Typing → **Clipboard history**: a slider from Off
+Settings → System → theOne keyboard → Clipboard → **Clipboard history**: a slider from Off
 (the default) to 5 copies.
 
 - Kept in memory only: never written to disk, dconf or the learned-words database, and gone
